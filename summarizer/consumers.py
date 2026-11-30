@@ -8,7 +8,7 @@ import itertools
 import re
 from asgiref.sync import async_to_sync, sync_to_async
 import summarizer.utils as utils
-from summarizer import access, assistant, chat_table, generated, insight, keypoints, neighbours, sources, summary_text, tdm
+from summarizer import access, assistant, chat_table, generated, insight, keypoints, neighbours, sources, summary_text, takedown, tdm
 import logging
 
 logger = logging.getLogger(__name__)
@@ -1020,6 +1020,9 @@ class LoadingConsumer(AsyncWebsocketConsumer):
     async def connect(self):
         self.arxiv_id = self.scope["url_route"]["kwargs"]["arxiv_id"]
         self.language = self.scope["url_route"]["kwargs"]["language"]
+        if takedown.removed(self.arxiv_id):
+            await self.close()
+            return
 
         print('self.arxiv_id',self.arxiv_id)
         print('self.language',self.language)
@@ -1330,4 +1333,6 @@ def summarize_now(arxiv_id, language, paid=False):
     With the free model by default: these summaries are written ahead for about 130 papers a week, and with the
     Premium model they cost $0.125 a paper (about $18 a week, 2026-11-02).
     """
+    if takedown.removed(arxiv_id):
+        return
     async_to_sync(HeadlessSummary(arxiv_id, language).sendmessages)(arxiv_id, language, {}, paid)
