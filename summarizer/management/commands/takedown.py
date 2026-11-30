@@ -35,6 +35,8 @@ class Command(BaseCommand):
         found = [(ArxivPaper, rows(ArxivPaper, 'arxiv_id', ids))]
         found += [(m, rows(m, 'arxiv_id', ids)) for m in PUBLIC]
         found.append((TrendPaper, rows(TrendPaper, 'key', ids)))
+        # the shared results keyed by the paper (neighbours, press kit status...), not a user's own
+        found.append((Generated, rows(Generated, 'key', ids).filter(user=None)))
         for model, qs in found:
             self.stdout.write('%s: %d' % (model.__name__, qs.count()))
         for aid in ids:

@@ -7,7 +7,7 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from . import takedown
-from .models import ArxivPaper, PaperText, PaperVisit, SummaryPaper
+from .models import ArxivPaper, Generated, PaperText, PaperVisit, SummaryPaper
 
 
 @mock.patch.object(takedown, 'REMOVED', {'2311.18453', 'hep-th/9901001'})
@@ -45,6 +45,8 @@ class TakedownTests(TestCase):
         PaperText.objects.create(arxiv_id='2311.18453v1', text='x', source='pdf')
         user = User.objects.create_user('reader', 'r@example.com', 'pw')
         visit = PaperVisit.objects.create(user=user, arxiv_id='2311.18453v1', paper=paper)
+        Generated.objects.create(kind='neighbours', key='2311.18453v1', status='done', content='{}')
+        mine = Generated.objects.create(kind='refcheck', key='2311.18453v1', status='done', content='{}', user=user)
         out = StringIO()
         call_command('takedown', stdout=out)
         self.assertIn('ArxivPaper: 1', out.getvalue())
@@ -54,5 +56,6 @@ class TakedownTests(TestCase):
         self.assertFalse(SummaryPaper.objects.exists())
         self.assertFalse(PaperText.objects.exists())
         self.assertTrue(ArxivPaper.objects.filter(pk=other.pk).exists())
+        self.assertEqual(list(Generated.objects.values_list('pk', flat=True)), [mine.pk])
         visit.refresh_from_db()
         self.assertIsNone(visit.paper_id)
