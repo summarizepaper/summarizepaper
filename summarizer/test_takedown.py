@@ -172,3 +172,70 @@ class TakedownListsAndToolsTests(TestCase):
         self.assertContains(self.client.get('/fr/faq/'), 'Je suis auteur')
         self.assertContains(self.client.get('/en/legal-notice/'), 'Removal of a paper')
         self.assertContains(self.client.get('/fr/paper/2311.18453v1/'), 'Article retiré', status_code=410)
+
+
+class TakedownCoverageTests(TestCase):
+    def test_every_model_naming_a_paper_is_deleted_or_kept_on_purpose(self):
+        """A new model with an arxiv_id, or a key to ArxivPaper, must say what a removal does to it."""
+        from django.apps import apps
+        from django.db import models
+        from .models import ArxivPaper
+        cascade = set()
+        for model in apps.get_app_config('summarizer').get_models():
+            for field in model._meta.get_fields():
+                if (isinstance(field, models.ForeignKey) and field.related_model is ArxivPaper
+                        and field.remote_field.on_delete is models.CASCADE):
+                    cascade.add(model.__name__)
+        cascade.discard('PaperVisit')  # unlinked first, see KEPT
+        known = set(takedown.DELETED) | set(takedown.KEPT) | cascade | {'ArxivPaper', 'RemovedPaper'}
+        naming = set()
+        for model in apps.get_app_config('summarizer').get_models():
+            for field in model._meta.get_fields():
+                if field.name == 'arxiv_id' or (isinstance(field, models.ForeignKey) and field.related_model is ArxivPaper):
+                    naming.add(model.__name__)
+        self.assertEqual(sorted(naming - known), [], 'add them to takedown.DELETED or takedown.KEPT')
+
+    def test_queued_author_emails_are_rejected_and_posts_reported(self):
+        from .models import BlueskyPost, Prospect
+        self.addCleanup(takedown.forget)
+        RemovedPaper.objects.get_or_create(arxiv_id='2311.18453')
+        pending = Prospect.objects.create(arxiv_id='2311.18453v1', email='a@example.com', status='pending')
+        sent = Prospect.objects.create(arxiv_id='2311.18453v1', email='b@example.com', status='sent')
+        BlueskyPost.objects.create(topic='ai', kind='paper', key='2311.18453v1', account='x', uri='at://post/1')
+        counts, mentions = takedown.purge(['2311.18453'])
+        pending.refresh_from_db()
+        sent.refresh_from_db()
+        self.assertEqual((pending.status, sent.status), ('rejected', 'sent'))
+        self.assertIn(('Prospect', 1), counts)
+        self.assertTrue(any('at://post/1' in m for m in mentions))
+
+    def test_approved_emails_are_not_sent_for_a_removed_paper_nor_to_who_asked(self):
+        import datetime
+        from django.utils import timezone
+        from . import outreach
+        from .models import Prospect
+        self.addCleanup(takedown.forget)
+        RemovedPaper.objects.update_or_create(arxiv_id='2311.18453', defaults={'contact': 'Asker@example.com'})
+        now = timezone.now()
+        gone = Prospect.objects.create(arxiv_id='2311.18453v1', email='a@example.com', status='approved', decided=now)
+        asker = Prospect.objects.create(arxiv_id='2501.00001v1', email='asker@example.com', status='approved', decided=now)
+        other = Prospect.objects.create(arxiv_id='2501.00002v1', email='c@example.com', status='approved',
+                                        decided=now + datetime.timedelta(seconds=1))
+        with mock.patch.object(outreach, 'send_one') as send:
+            self.assertEqual(outreach.send_approved(now, 10), 1)
+        send.assert_called_once()
+        self.assertEqual(send.call_args[0][0].pk, other.pk)
+        for row in (gone, asker):
+            row.refresh_from_db()
+            self.assertEqual(row.status, 'rejected')
+
+    def test_a_process_on_an_old_list_still_refuses_to_rebuild_it(self):
+        import asyncio
+        from . import utils
+        takedown._cache.update(ids=frozenset(), at=10 ** 12)  # a list read before the removal, still fresh
+        self.addCleanup(takedown.forget)
+        # the row of migration 0131, there before the test (a row written in the test's transaction would lock
+        # SQLite against the lookup's thread)
+        self.assertTrue(RemovedPaper.objects.filter(arxiv_id='2311.18453').exists())
+        self.assertFalse(takedown.removed('2311.18453v1'))
+        self.assertEqual(asyncio.run(utils.get_arxiv_metadata('2311.18453v1'))[0], 0)

@@ -1025,7 +1025,7 @@ class LoadingConsumer(AsyncWebsocketConsumer):
         print('self.language',self.language)
 
         self.arxiv_group_name = utils.run_group(self.arxiv_id, self.language)
-        if await database_sync_to_async(takedown.removed)(self.arxiv_id):
+        if await database_sync_to_async(takedown.removed_now)(self.arxiv_id):
             await self.close()
             return
         print('self.arxiv_group_name',self.arxiv_group_name)
@@ -1333,6 +1333,6 @@ def summarize_now(arxiv_id, language, paid=False):
     With the free model by default: these summaries are written ahead for about 130 papers a week, and with the
     Premium model they cost $0.125 a paper (about $18 a week, 2026-11-02).
     """
-    if takedown.removed(arxiv_id):
+    if takedown.removed_now(arxiv_id):
         return
     async_to_sync(HeadlessSummary(arxiv_id, language).sendmessages)(arxiv_id, language, {}, paid)

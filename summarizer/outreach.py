@@ -29,7 +29,7 @@ from django.utils import timezone
 from django.utils.html import escape, urlize
 from django.views.decorators.http import require_POST
 
-from . import letters, mailcheck, social
+from . import letters, mailcheck, social, takedown
 from .models import AnnouncedPaper, ArxivPaper, Letter, Prospect
 
 logger = logging.getLogger(__name__)
@@ -170,6 +170,8 @@ def prepare(now, limit=PREPARE_PER_RUN, fetch=fetch_emails):
         if looked >= limit:
             break
         common = dict(kind='author', arxiv_id=arxiv_id, topic=letter.topic, letter_day=letter.day)
+        if takedown.removed(arxiv_id):
+            continue  # removed at its authors' request
         paper = ArxivPaper.objects.filter(arxiv_id=arxiv_id).first()
         if paper is None:
             continue  # its page is not written yet (the letter came first): a later run (2026-11-16 lost 37 papers)
@@ -210,9 +212,11 @@ def send_approved(now, budget):
     sent_today = Prospect.objects.filter(status='sent', sent__date=now.date()).count()
     room = min(budget, PER_DAY - sent_today)
     suppressed = mailcheck.suppressed()
+    asked_removal = takedown.contacts()
     done = 0
     for prospect in Prospect.objects.filter(status='approved').order_by('decided')[:max(room, 0)]:
-        if prospect.email in suppressed or User.objects.filter(email__iexact=prospect.email).exists():
+        if (prospect.email in suppressed or User.objects.filter(email__iexact=prospect.email).exists()
+                or takedown.removed_now(prospect.arxiv_id) or prospect.email.strip().lower() in asked_removal):
             prospect.status = 'rejected'
             prospect.save(update_fields=['status'])
             continue

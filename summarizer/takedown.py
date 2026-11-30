@@ -10,14 +10,18 @@ stay theirs; the links in them lead to the 410.
 The ids are read from the database at most every TTL seconds by each process, and at once in the process that
 saves or deletes one.
 """
+import logging
 import re
 import time
 
 from django.db.models.signals import post_delete, post_save
+from django.utils import timezone
 from django.dispatch import receiver
 from django.shortcuts import render
 
 TTL = 30
+
+logger = logging.getLogger(__name__)
 
 _ID = re.compile(r'(?<![\w.])(\d{4}\.\d{4,5}|[a-z\-]+(?:\.[A-Z]{2})?(?:/|--)\d{7})(?:v\d+)?(?!\w|\.\d)')
 _cache = {'ids': None, 'at': 0.0}
@@ -37,7 +41,8 @@ def ids():
         from .models import RemovedPaper
         try:
             _cache['ids'] = frozenset(RemovedPaper.objects.values_list('arxiv_id', flat=True))
-        except Exception:  # the table is not there yet (migrating)
+        except Exception:  # the table is not there yet (migrating), or the database does not answer
+            logger.exception('Removed papers not read: the last known list is used')
             return _cache['ids'] or frozenset()
         _cache['at'] = now
     return _cache['ids']
@@ -49,6 +54,19 @@ def forget():
 
 def removed(arxiv_id):
     return bool(arxiv_id) and base(str(arxiv_id)) in ids()
+
+
+def removed_now(arxiv_id):
+    """removed(), read from the database itself: where a paper could be summarized or stored again, so that no
+    process still on its TTL-old list writes back what the admin has just deleted."""
+    from .models import RemovedPaper
+    return bool(arxiv_id) and RemovedPaper.objects.filter(arxiv_id=base(str(arxiv_id))).exists()
+
+
+def contacts():
+    """The addresses of the people who asked for a removal: never prospected."""
+    from .models import RemovedPaper
+    return {e.strip().lower() for e in RemovedPaper.objects.exclude(contact='').values_list('contact', flat=True)}
 
 
 def names_removed(text):
@@ -106,6 +124,30 @@ def _changed(**kwargs):
     forget()
 
 
+# Every model that names a paper by an arxiv_id field or a key to ArxivPaper is in one of these (test_takedown
+# checks it): deleted by purge (by its arxiv_id, or with the ArxivPaper row), or kept, and why.
+DELETED = ('PickledData', 'PaperText', 'PaperEmbedding', 'DigestVector', 'AnnouncedPaper', 'CitationCache',
+           'PaperAudio', 'PaperVersion', 'DigestItem')
+KEPT = {
+    'PaperVisit': 'the reader\'s history: unlinked from the paper row',
+    'Prospect': 'author emails: those not sent yet are rejected',
+    'PaperHistory': 'log of the summary runs (quotas)',
+    'PDFHistory': 'log of the PDF downloads (quotas)',
+    'AIassistant': 'a member\'s conversations',
+    'DigestDelivery': 'log of the digests already sent',
+    'DigestFeedback': 'a member\'s feedback on a digest',
+    'DigestClick': 'log of the clicks in digests',
+    'CollectionPaper': 'a member\'s collection',
+    'FollowedPaper': 'a member\'s citation alert',
+    'LetterFeedback': 'a reader\'s feedback on a letter',
+    'ScoopMatch': 'a member\'s scoop watch',
+    'VersionAlert': 'a member\'s version alert',
+    'PublicationAlert': 'a member\'s publication alert',
+    'PressKitReport': 'a reader\'s report of a mistake',
+    'NeighbourFeedback': 'a reader\'s mark on a neighbour',
+}
+
+
 def purge(arxiv_ids, delete=True):
     """Delete what the site keeps of these papers for everyone: the paper (its summaries, authors, votes and
     neighbours go with it), its text, index, vectors, audio, citations, listings, the shared results keyed by it.
@@ -113,8 +155,7 @@ def purge(arxiv_ids, delete=True):
     only counts."""
     from django.db import transaction
     from django.db.models import Q
-    from .models import (AnnouncedPaper, ArxivPaper, CitationCache, DigestItem, DigestVector, Generated, Letter,
-                         PaperAudio, PaperEmbedding, PaperText, PaperVersion, PaperVisit, PickledData, TrendPaper)
+    from .models import ArxivPaper, BlueskyPost, Generated, Letter, PaperVisit, Prospect, TrendPaper
 
     arxiv_ids = sorted({base(a) for a in arxiv_ids if a})
 
@@ -128,9 +169,8 @@ def purge(arxiv_ids, delete=True):
         return model.objects.filter(pk__in=pks)
 
     found = [(ArxivPaper, rows(ArxivPaper, 'arxiv_id'))]
-    found += [(m, rows(m, 'arxiv_id')) for m in (PickledData, PaperText, PaperEmbedding, DigestVector,
-                                                    AnnouncedPaper, CitationCache, PaperAudio, PaperVersion,
-                                                    DigestItem)]
+    from django.apps import apps
+    found += [(m, rows(m, 'arxiv_id')) for m in (apps.get_model('summarizer', name) for name in DELETED)]
     found.append((TrendPaper, rows(TrendPaper, 'key')))
     # the shared results keyed by the paper (neighbours, press kit status...), never a user's own
     found.append((Generated, rows(Generated, 'key', Generated.objects.filter(user=None))))
@@ -139,14 +179,19 @@ def purge(arxiv_ids, delete=True):
         mentions += ['Generated %d %s %s' % (pk, kind, key) for pk, kind, key in
                      Generated.objects.filter(content__contains=aid).exclude(pk__in=found[-1][1])
                      .values_list('pk', 'kind', 'key')]
+        mentions += ['post %s %s %s' % (network, topic, uri or '(no uri)') for network, topic, uri in
+                     BlueskyPost.objects.filter(kind='paper', key__startswith=aid).values_list('network', 'topic', 'uri')]
         mentions += ['Letter %d' % pk for pk in Letter.objects.filter(
             Q(content__contains=aid) | Q(papers__contains=',%s,' % aid)).values_list('pk', flat=True)]
+    # the author emails written about the paper and not sent yet
+    queued = rows(Prospect, 'arxiv_id', Prospect.objects.filter(status__in=('pending', 'approved')))
     if not delete:
-        return [(m.__name__, qs.count()) for m, qs in found], mentions
+        return [(m.__name__, qs.count()) for m, qs in found] + [('Prospect', queued.count())], mentions
     counts = []
     with transaction.atomic():
         # the reading history stays the reader's, without the paper row
         PaperVisit.objects.filter(paper__in=found[0][1]).update(paper=None)
         for model, qs in found:
             counts.append((model.__name__, qs.delete()[0]))
+        counts.append(('Prospect', queued.update(status='rejected', decided=timezone.now())))
     return counts, mentions
