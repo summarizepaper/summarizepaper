@@ -209,7 +209,6 @@ UNFOLD = {
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
-    'summarizer.takedown.Middleware',  # 410 for the papers removed at their authors' request
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -217,6 +216,7 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'django.middleware.locale.LocaleMiddleware',
+    'summarizer.takedown.Middleware',  # 410 for the papers removed at their authors' request
     'summarizer.visits.PageViewMiddleware',  # the pages people open, for /admin/activite/
     'summarizer.loadshed.AccountCookieMiddleware',  # accounts go first when the site is busy
 ]

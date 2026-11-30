@@ -1826,6 +1826,9 @@ async def get_arxiv_metadata(arxiv_id):
     from django.core.cache import cache
     # Sync views call this through asyncio.run inside asgiref's thread-sensitive thread, where
     # cache.aget would submit back onto that blocked thread; a plain worker thread avoids it.
+    from . import takedown
+    if await asyncio.to_thread(sources.in_thread, takedown.removed, arxiv_id):
+        return [0] + [''] * 12 + ['']  # removed at its authors' request: unknown to every tool
     if sources.is_external(arxiv_id):
         return await asyncio.to_thread(sources.in_thread, sources.metadata_list, arxiv_id)
     identifier = arxiv_id.replace('--', '/')

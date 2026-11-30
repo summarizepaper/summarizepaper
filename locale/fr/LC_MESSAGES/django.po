@@ -25020,3 +25020,22 @@ msgstr "Données sur la publication scientifique"
 
 msgid "Guide"
 msgstr "Guide"
+
+msgid "Paper removed"
+msgstr "Article retiré"
+
+msgid "This paper was removed from this site at the request of its authors."
+msgstr "Cet article a été retiré de ce site à la demande de ses auteurs."
+
+msgid "I am an author: can I have my paper removed from this site?"
+msgstr "Je suis auteur : puis-je faire retirer mon article de ce site ?"
+
+#, python-format
+msgid ""
+"Yes. Write to us through the <a href=\"%(contact_url)s\">contact page</a> "
+"with the paper's arXiv identifier. We remove its page, its summaries and the"
+" data we kept about it, and the site no longer processes it."
+msgstr ""
+"Oui. Écrivez-nous par la <a href=\"%(contact_url)s\">page de contact</a> en "
+"indiquant l'identifiant arXiv de l'article. Nous supprimons sa page, ses "
+"résumés et les données gardées à son sujet, et le site ne le traite plus."

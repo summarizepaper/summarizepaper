@@ -255,6 +255,13 @@
 
         </div>
       </details>
+      <details id="removal">
+        <summary>{% trans "I am an author: can I have my paper removed from this site?" %}</summary>
+        <div class="answer">
+          {% url 'contact' as contact_url %}
+          {% blocktrans %}Yes. Write to us through the <a href="{{ contact_url }}">contact page</a> with the paper's arXiv identifier. We remove its page, its summaries and the data we kept about it, and the site no longer processes it.{% endblocktrans %}
+        </div>
+      </details>
       <details>
         <summary>{% trans "Is the code open-source?" %}</summary>
         <div class="answer">

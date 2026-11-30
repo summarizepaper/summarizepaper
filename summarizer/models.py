@@ -1697,3 +1697,23 @@ class Prospect(models.Model):
 
     def __str__(self):
         return '%s %s (%s)' % (self.email or self.arxiv_id, self.kind, self.status)
+
+
+class RemovedPaper(models.Model):
+    """A paper taken off the site at its authors' request (takedown.py): every address naming it answers 410, no
+    list shows it, no tool reads it, and saving it in the admin deletes what the site kept of it."""
+    arxiv_id = models.CharField('identifiant arXiv', max_length=100, unique=True,
+                                help_text='Sans version : 2311.18453 ou hep-th/9901001.')
+    requested_by = models.CharField('demandé par', max_length=200, blank=True, default='')
+    contact = models.EmailField('adresse', blank=True, default='')
+    reason = models.TextField('motif', blank=True, default='')
+    created = models.DateTimeField('retiré le', auto_now_add=True)
+    purged = models.TextField('données supprimées', blank=True, default='', editable=False)
+
+    class Meta:
+        verbose_name = 'article retiré'
+        verbose_name_plural = 'articles retirés'
+        ordering = ('-created',)
+
+    def __str__(self):
+        return self.arxiv_id

@@ -47,7 +47,10 @@ def published_version(paper):
 
 
 def paper_meta(arxiv_id, fallback=None):
-    """What the exports need about a paper, from our tables (None if we know nothing of it)."""
+    """What the exports need about a paper, from our tables (None if we know nothing of it, or it was removed)."""
+    from . import takedown
+    if takedown.removed(arxiv_id):
+        return None
     paper = ArxivPaper.objects.filter(arxiv_id=arxiv_id).prefetch_related('authors').first()
     if paper is not None:
         return {

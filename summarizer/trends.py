@@ -693,7 +693,17 @@ def topics_of(scope, lang, week=None, since=None):
     if since is not None:
         rows = rows.filter(day__gte=since)
     row = rows.order_by('-day').first()
-    return (row.day, json.loads(row.content)['topics']) if row else (None, [])
+    if not row:
+        return None, []
+    from . import takedown
+    topics = json.loads(row.content)['topics']
+    if takedown.ids():
+        for topic in topics:
+            if 'papers' in topic:
+                topic['papers'] = takedown.keep(topic['papers'])
+            if 'ids' in topic:
+                topic['ids'] = takedown.keep(topic['ids'], key=lambda a: a)
+    return row.day, topics
 
 
 def latest(scope, lang, since=None):

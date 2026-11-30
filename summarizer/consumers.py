@@ -1020,14 +1020,14 @@ class LoadingConsumer(AsyncWebsocketConsumer):
     async def connect(self):
         self.arxiv_id = self.scope["url_route"]["kwargs"]["arxiv_id"]
         self.language = self.scope["url_route"]["kwargs"]["language"]
-        if takedown.removed(self.arxiv_id):
-            await self.close()
-            return
 
         print('self.arxiv_id',self.arxiv_id)
         print('self.language',self.language)
 
         self.arxiv_group_name = utils.run_group(self.arxiv_id, self.language)
+        if await database_sync_to_async(takedown.removed)(self.arxiv_id):
+            await self.close()
+            return
         print('self.arxiv_group_name',self.arxiv_group_name)
 
         #identity and paid status come from the session cookie, never from the client messages

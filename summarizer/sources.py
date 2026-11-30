@@ -647,7 +647,10 @@ def metadata(key, refresh=False):
 
     Raises SourceUnavailable when the source does not answer and nothing is stored.
     """
+    from . import takedown
     from .models import ExternalPaper
+    if takedown.removed(key):
+        return None
     row = ExternalPaper.objects.filter(key=key).first()
     if row and row.metadata and not refresh and row.fetched and row.fetched > timezone.now() - REFRESH:
         return json.loads(row.metadata)
@@ -1353,6 +1356,8 @@ def search(query, kind='', per_page=25, field='all', filters=None, page=1, keep=
     if watch:
         kwargs['watch'] = True
     papers = search_papers(query, kind, per_page, **kwargs)
+    from . import takedown
+    papers = takedown.keep(papers, lambda p: p.get('arxiv_id') or p.get('key'))
     return SearchRows([{
         'key': paper['key'], 'title': paper['title'], 'authors': paper['authors'][:6],
         'more_authors': len(paper['authors']) > 6, 'venue': paper['journal'] or paper['source_name'],

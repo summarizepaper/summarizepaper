@@ -175,7 +175,10 @@ def wanted_ids(texts):
 # --- adding papers -----------------------------------------------------------------
 
 def lookup_many(arxiv_ids):
-    """{arxiv_id: (title, authors)} from our tables, then one arXiv query for the rest; unknown ids are left out."""
+    """{arxiv_id: (title, authors)} from our tables, then one arXiv query for the rest; unknown ids are left out,
+    and so are the papers removed at their authors' request."""
+    from . import takedown
+    arxiv_ids = takedown.keep(list(arxiv_ids), key=lambda a: a)
     found = {}
     for paper in ArxivPaper.objects.filter(arxiv_id__in=arxiv_ids).prefetch_related('authors'):
         if paper.title:

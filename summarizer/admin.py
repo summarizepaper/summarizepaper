@@ -28,7 +28,7 @@ from .models import (AIPrice, AIUsage, AIassistant, AnnouncedPaper, ArxivBatch, 
                      DigestEdition, DigestFeedback,
                      DigestItem, DigestSubscription, Generated, Guide, ToolExample, NeighbourFeedback, PaperAuthor, PaperHistory,
                      PaperScore, PaymentPlan, PDFHistory, PickledData, PressKitReport, Search, SiteSettings, SummaryPaper,
-                     SuppressedEmail, EmailEvent, OutreachContact, TdmCount, TdmDecision, UserPlan, PremiumGrant, Vote)
+                     SuppressedEmail, EmailEvent, OutreachContact, TdmCount, TdmDecision, UserPlan, PremiumGrant, RemovedPaper, Vote)
 
 admin.site.index_title = 'Administration'
 
@@ -377,6 +377,50 @@ class GuideAdmin(ModelAdmin):
 
 
 # --- everything else ------------------------------------------------------
+
+class RemovedPaperForm(forms.ModelForm):
+    class Meta:
+        model = RemovedPaper
+        fields = ('arxiv_id', 'requested_by', 'contact', 'reason')
+
+    def clean_arxiv_id(self):
+        from . import takedown
+        aid = takedown.base(self.cleaned_data['arxiv_id'])
+        if not takedown._ID.fullmatch(aid):
+            raise forms.ValidationError('Identifiant arXiv attendu, par exemple 2311.18453 ou hep-th/9901001.')
+        if RemovedPaper.objects.filter(arxiv_id=aid).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError('Cet article est déjà retiré.')
+        return aid
+
+
+@admin.register(RemovedPaper)
+class RemovedPaperAdmin(ModelAdmin):
+    """An author asks for a paper to come off the site: saving it here answers 410 at every address naming it,
+    leaves it out of every list and tool, and deletes what the site kept of it (takedown.py)."""
+    form = RemovedPaperForm
+    list_display = ('arxiv_id', 'requested_by', 'contact', 'created')
+    search_fields = ('arxiv_id', 'requested_by', 'contact')
+    readonly_fields = ('created', 'purged')
+    fieldsets = ((None, {'fields': ('arxiv_id', 'requested_by', 'contact', 'reason', 'created', 'purged'),
+                         'description': 'Enregistrer retire l’article du site (410 à toutes ses adresses, absent des '
+                                        'listes et des outils) et supprime ce que le site en gardait : résumés, '
+                                        'texte, index, résultats partagés. Ce que les membres en ont gardé pour '
+                                        'eux (historique, collections, conversations) reste à eux. Supprimer la '
+                                        'ligne remet l’article en ligne ; ses résumés seront refaits à la visite.'}),)
+
+    def save_model(self, request, obj, form, change):
+        from . import takedown
+        super().save_model(request, obj, form, change)
+        takedown.forget()
+        counts, mentions = takedown.purge([obj.arxiv_id])
+        done = ', '.join('%s %d' % (name, n) for name, n in counts if n) or 'rien à supprimer'
+        obj.purged = (obj.purged + '\n' if obj.purged else '') + '%s : %s' % (
+            timezone.localtime().strftime('%Y-%m-%d %H:%M'), done)
+        obj.save(update_fields=['purged'])
+        messages.success(request, 'Supprimé : %s.' % done)
+        if mentions:
+            messages.warning(request, 'Le nommant encore, à relire : %s.' % ', '.join(mentions[:20]))
+
 
 @admin.register(UserPlan)
 class UserPlanAdmin(ModelAdmin):

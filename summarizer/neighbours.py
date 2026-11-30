@@ -39,7 +39,7 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 from django.views.decorators.http import require_POST
 
-from . import arxiv_taxonomy, citations, generated, insight, similar, sources
+from . import arxiv_taxonomy, citations, generated, insight, similar, sources, takedown
 from .models import ArxivPaper, Generated, NeighbourFeedback, PaperEmbedding, PaperScore, SummaryPaper
 
 logger = logging.getLogger(__name__)
@@ -710,7 +710,7 @@ def for_page(paper, lang, with_map=False, request=None):
     complete: Semantic Scholar's neighbours are there too. The papers this reader, or enough readers, marked
     not relevant are left out (the next ones take their place)."""
     data = stored(paper.arxiv_id)
-    items = data['items'] if data else legacy(paper)
+    items = takedown.keep(data['items'] if data else legacy(paper), 'ref')
     if not items:
         return None
     hidden = hidden_refs(paper.arxiv_id, request)

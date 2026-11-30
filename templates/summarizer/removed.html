@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans 'Paper removed' %} - SummarizePaper.com{% endblock %}
+{% block extra_head_tags %}
+  <meta name="robots" content="noindex">
+{% endblock %}
+
+{% block content %}
+<div class="account-box">
+  <h2>{% trans 'Paper removed' %}</h2>
+  <p>{% trans 'This paper was removed from this site at the request of its authors.' %}</p>
+  <p><a href="/">{% trans 'Back to the home page' %}</a></p>
+</div>
+{% endblock %}

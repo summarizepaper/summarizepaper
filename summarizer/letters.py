@@ -37,7 +37,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from . import access, digest, generated, mailcheck, similar, social, sources
+from . import access, digest, generated, mailcheck, similar, social, sources, takedown
 from .models import (AnnouncedPaper, ArxivBatch, ArxivPaper, Collection, DigestSubscription, Letter, LetterFeedback,
                      LetterSubscription, PaperAudio, PaperEmbedding, PaperHistory, RisingTopics, WatchedProject)
 
@@ -452,7 +452,7 @@ def earlier(chosen, vectors, day, queries):
         related, seen = [], set()
         for _score, item in sorted(candidates, key=lambda c: -c[0]):
             title = re.sub(r'\W+', ' ', item['title'].lower()).strip()
-            if bare(item['arxiv_id']) in seen or title in seen:
+            if bare(item['arxiv_id']) in seen or title in seen or takedown.removed(item['arxiv_id']):
                 continue
             seen |= {bare(item['arxiv_id']), title}
             related.append(item)
@@ -872,17 +872,18 @@ def letter_context(letter):
     words = 0
     for section in content['sections']:
         section['links'] = []
+        section['papers'] = takedown.keep(section['papers'], key=lambda a: a)
         for arxiv_id in section['papers']:
             fact = dict(facts.get(arxiv_id) or {})
             if fact:
                 fact['study_label'] = STUDY_TYPES.get(fact.get('study'), '')
             section['links'].append({'arxiv_id': arxiv_id, 'title': titles.get(arxiv_id, arxiv_id), 'presskit_id': paper_id(arxiv_id),
-                                     'facts': fact, 'earlier': related.get(arxiv_id, [])})
+                                     'facts': fact, 'earlier': takedown.keep(related.get(arxiv_id, []))})
         words += len(section['text'].split()) + len(section['heading'].split())
     words += len(content.get('closing', '').split()) + len((letter.dek or '').split())
     with translation.override(letter.lang):
         name = str(TOPICS[letter.topic]['name'])
-    order = content.get('order') or list(titles)
+    order = takedown.keep(content.get('order') or list(titles), key=lambda a: a)
     return {'letter': letter, 'sections': content['sections'], 'closing': content.get('closing', ''),
             'count': content.get('count'), 'topic_name': name, 'selection': content.get('selection') or {},
             'minutes': max(1, math.ceil(words / WORDS_PER_MINUTE)), 'chat_ids': ','.join(order[:10])}

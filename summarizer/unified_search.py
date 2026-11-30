@@ -13,7 +13,7 @@ import requests
 from django.core.cache import cache
 from django.db import close_old_connections
 
-from . import digest, sources
+from . import digest, sources, takedown
 
 
 # arXiv and the sites that show its papers under their arXiv id (alphaxiv.org/abs/2401.12345,
@@ -81,6 +81,7 @@ def arxiv_results(query, field='all', filters=None, page=1):
     papers = digest.parse_feed(response.text)
     total = ElementTree.fromstring(response.text).findtext('{http://a9.com/-/spec/opensearch/1.1/}totalResults')
     more = page * 25 < int(total) if total and total.isdigit() else len(papers) >= 25
+    papers = takedown.keep(papers)
     return sources.SearchRows([{
         'key': p['arxiv_id'], 'arxiv_id': p['arxiv_id'], 'title': p['title'],
         'authors': p['authors'][:6], 'more_authors': len(p['authors']) > 6,
@@ -109,7 +110,7 @@ def search(query, field='all', source='all', kind='', filters=None, page=1):
     key = 'unified-search:v4:' + hashlib.sha256(json.dumps([query.lower(), field, source, kind, options, page], sort_keys=True).encode()).hexdigest()
     cached = cache.get(key)
     if cached is not None:
-        return cached
+        return takedown.keep(cached[0]), cached[1]
     with ThreadPoolExecutor(max_workers=2) as pool:
         arxiv_kwargs = {}
         if options:
@@ -153,7 +154,7 @@ def search(query, field='all', source='all', kind='', filters=None, page=1):
         undated = [p for p in results if not p.get('published')]
         results = sorted(dated, key=lambda p: str(p['published'])[:10],
                          reverse=options['sort'] == 'newest') + undated
-    results = sources.SearchRows(results, has_more=(
+    results = sources.SearchRows(takedown.keep(results), has_more=(
         getattr(arxiv, 'has_more', len(arxiv) >= 25) or getattr(other, 'has_more', len(other) >= 25)))
     result = (results, arxiv_failed or other_failed)
     if not (sources.search_visitor.get() or {}).get('limited'):  # an account must not get a visitor's arXiv-only page

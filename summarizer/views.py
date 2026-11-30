@@ -13,7 +13,7 @@ from .tool_list import TOOL_GROUPS
 from django.conf import settings
 from django.core.mail import send_mail, EmailMessage
 import summarizer.utils as utils
-from summarizer import access, accounts, assistant, chat_page, citations, digest, homepage, unified_search, search_filters, saved_searches, library, loadshed, mailcheck, neighbours, publication_status, reading, sources, exports, insight, social, summary_text, tdm
+from summarizer import access, accounts, assistant, chat_page, citations, digest, homepage, unified_search, search_filters, saved_searches, library, loadshed, mailcheck, neighbours, publication_status, reading, sources, exports, insight, social, summary_text, takedown, tdm
 from datetime import datetime, timedelta
 import ast
 from django.core.cache import cache
@@ -759,7 +759,7 @@ def _arxiv_api(request):
             return HttpResponse('arXiv is not reachable right now.', status=502, content_type='text/plain')
         body = r.content
         cache.set(cache_key, body, 600)
-    return HttpResponse(body, content_type='application/atom+xml; charset=utf-8')
+    return HttpResponse(takedown.strip_atom(body), content_type='application/atom+xml; charset=utf-8')
 
 
 def paper_structured_data(paper, sumpaper, lang):
