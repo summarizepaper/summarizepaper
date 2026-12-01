@@ -15,7 +15,7 @@ faq:
   - q: "What share of arXiv papers are computer science?"
     a: "Computer science accounted for 45.3% of arXiv submissions in 2025, up from 34.8% in 2022, and for 47.6% from January to September 2026."
   - q: "What is the arXiv submission deadline?"
-    a: "arXiv's daily cutoff is 14:00 US Eastern time (18:00 UTC in summer, 19:00 UTC in winter), Monday to Friday. A paper submitted before it is announced the same day at 20:00 Eastern, except on Friday: Friday papers appear on Sunday evening, since Friday and Saturday have no announcement."
+    a: "arXiv's daily cutoff is 14:00 US Eastern time (18:00 UTC in summer, 19:00 UTC in winter), Monday to Friday. A paper submitted before it is normally announced the same day at 20:00 Eastern, except on Friday: Friday papers appear on Sunday evening, since Friday and Saturday have no announcement."
   - q: "Where does this data come from?"
     a: "From arXiv's own statistics: the monthly submissions file at arxiv.org/stats and the Submissions by Category report on info.arxiv.org. SummarizePaper downloaded both on 18 October 2026."
 sources:
@@ -185,7 +185,7 @@ What people choose to read is a different picture: see [which arXiv categories r
 
 ## arXiv submission schedule: when are new papers announced?
 
-arXiv announces new papers once a day, at **20:00 US Eastern time**, from Sunday to Thursday. Each batch closes at **14:00 Eastern**: everything submitted since the previous cutoff goes out in the next announcement.
+arXiv announces new papers once a day, at **20:00 US Eastern time**, from Sunday to Thursday. Each batch closes at **14:00 Eastern**: everything submitted since the previous cutoff goes out in the next announcement, once it has passed arXiv's moderation checks, which can hold a paper back by one to four days, sometimes more.
 
 | Submitted between (US Eastern) | Announced (US Eastern) |
 | --- | --- |
@@ -197,7 +197,7 @@ arXiv announces new papers once a day, at **20:00 US Eastern time**, from Sunday
 
 - **In UTC**, the cutoff is 18:00 in summer (EDT) and 19:00 in winter (EST); announcements come out at 00:00 or 01:00 UTC the next day. In Central Europe (Paris, Berlin), that is a 20:00 cutoff and a 02:00 announcement, local time, for most of the year.
 - **Friday and Saturday** have no announcement. A paper submitted on Friday afternoon appears on Monday evening.
-- **Holidays**: arXiv defers some announcements, for instance around Thanksgiving or Christmas (25 December 2026, 1 January 2027), and lists them on [its availability page](https://info.arxiv.org/help/availability.html). Its [local time page](https://arxiv.org/localtime) gives the next deadline in your time zone.
+- **Holidays**: arXiv sometimes defers a mailing, for US holidays such as Thanksgiving or for other reasons, and lists its holidays on [its availability page](https://info.arxiv.org/help/availability.html) (25 December 2026, then 1 and 18 January 2027). Deferred mailings are announced on [arXiv's status page](https://status.arxiv.org). Its [local time page](https://arxiv.org/localtime) gives the next deadline in your time zone.
 - **Edits** made before the 14:00 cutoff do not delay the announcement.
 
 To see the new papers of your categories without opening the listings at 20:00, the free [daily paper alert](https://www.summarizepaper.com/en/digest/) emails them the next morning, each with a short summary.

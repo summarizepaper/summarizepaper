@@ -15,7 +15,7 @@ faq:
   - q: "Quelle part des articles d'arXiv relève de l'informatique ?"
     a: "L'informatique représentait 45,3 % des soumissions à arXiv en 2025, contre 34,8 % en 2022, et 47,6 % de janvier à septembre 2026."
   - q: "Quelle est l'heure limite de soumission sur arXiv ?"
-    a: "La limite quotidienne d'arXiv est 14 h, heure de l'Est des États-Unis (20 h à Paris la plus grande partie de l'année), du lundi au vendredi. Un article soumis avant est annoncé le jour même à 20 h heure de l'Est (2 h du matin à Paris), sauf le vendredi : il paraît alors le dimanche soir, car il n'y a pas d'annonce le vendredi ni le samedi."
+    a: "La limite quotidienne d'arXiv est 14 h, heure de l'Est des États-Unis (20 h à Paris la plus grande partie de l'année), du lundi au vendredi. Un article soumis avant est normalement annoncé le jour même à 20 h heure de l'Est (2 h du matin à Paris), sauf le vendredi : il paraît alors le dimanche soir, car il n'y a pas d'annonce le vendredi ni le samedi."
   - q: "D'où viennent ces données ?"
     a: "Des statistiques d'arXiv elles-mêmes : le fichier des soumissions mensuelles sur arxiv.org/stats et le rapport Submissions by Category sur info.arxiv.org. SummarizePaper a téléchargé les deux le 18 octobre 2026."
 sources:
@@ -184,7 +184,7 @@ Ce que les gens choisissent de lire donne une autre image : voir [quelles caté
 
 ## Calendrier de soumission arXiv : quand les nouveaux articles sont-ils annoncés ?
 
-arXiv annonce les nouveaux articles une fois par jour, à **20 h heure de l'Est des États-Unis**, du dimanche au jeudi. Chaque lot se ferme à **14 h heure de l'Est** : tout ce qui a été soumis depuis la limite précédente part dans l'annonce suivante.
+arXiv annonce les nouveaux articles une fois par jour, à **20 h heure de l'Est des États-Unis**, du dimanche au jeudi. Chaque lot se ferme à **14 h heure de l'Est** : tout ce qui a été soumis depuis la limite précédente part dans l'annonce suivante, une fois passées les vérifications de modération d'arXiv, qui peuvent retenir un article d'un à quatre jours, parfois plus.
 
 | Soumis entre (heure de l'Est) | Annoncé (heure de l'Est) |
 | --- | --- |
@@ -196,7 +196,7 @@ arXiv annonce les nouveaux articles une fois par jour, à **20 h heure de l'Est
 
 - **À Paris**, la limite tombe à 20 h et l'annonce à 2 h du matin la plus grande partie de l'année. Pendant les quelques semaines où les changements d'heure européen et américain sont décalés (fin mars, fin octobre), c'est une heure plus tôt : 19 h et 1 h.
 - **Vendredi et samedi** : pas d'annonce. Un article soumis le vendredi après-midi paraît le lundi soir.
-- **Jours fériés** : arXiv reporte certaines annonces, par exemple autour de Thanksgiving ou de Noël (25 décembre 2026, 1er janvier 2027), et les liste sur [sa page de disponibilité](https://info.arxiv.org/help/availability.html). Sa [page d'heure locale](https://arxiv.org/localtime) donne la prochaine limite dans votre fuseau.
+- **Jours fériés** : arXiv reporte parfois une annonce, pour des jours fériés américains comme Thanksgiving ou pour d'autres raisons, et liste ses jours fériés sur [sa page de disponibilité](https://info.arxiv.org/help/availability.html) (25 décembre 2026, puis 1er et 18 janvier 2027). Les reports sont signalés sur [sa page d'état](https://status.arxiv.org). Sa [page d'heure locale](https://arxiv.org/localtime) donne la prochaine limite dans votre fuseau.
 - **Modifications** faites avant la limite de 14 h : elles ne retardent pas l'annonce.
 
 Pour voir les nouveaux articles de vos catégories sans ouvrir les listes à 2 h du matin, l'[alerte quotidienne gratuite](https://www.summarizepaper.com/fr/digest/) vous les envoie le lendemain matin, chacun avec un court résumé.
