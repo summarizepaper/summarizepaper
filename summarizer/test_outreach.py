@@ -105,7 +105,8 @@ class OutreachTests(ToolsTestCase):
         self.assertEqual(len(mail.outbox), 2)
         message = mail.outbox[0]
         self.assertIn('/en/outreach/stop/', message.body)
-        self.assertIn('List-Unsubscribe', message.extra_headers)
+        self.assertEqual(message.alternatives if hasattr(message, 'alternatives') else [], [])  # plain text only
+        self.assertIn('Quentin Kral', message.from_email)
         self.assertEqual(message.reply_to, ['contact@summarizepaper.com'])
         self.assertEqual(Prospect.objects.get(email='wait@uni.edu').status, 'pending')
 

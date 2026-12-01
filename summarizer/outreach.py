@@ -22,11 +22,10 @@ from django.conf import settings
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.models import User
 from django.core import signing
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMessage
 from django.http import Http404
 from django.shortcuts import redirect, render
 from django.utils import timezone
-from django.utils.html import escape, urlize
 from django.views.decorators.http import require_POST
 
 from . import letters, mailcheck, social, takedown
@@ -122,11 +121,11 @@ def write(paper, letter, name):
     subject = 'Your paper “%s” in “%s”' % (short_title(title), letter_name)
     body = '\n\n'.join([
         greeting,
-        '“%s” is one of the six papers we picked this week for “%s”, our free weekly letter, and it now has a '
-        'plain-language summary on SummarizePaper.com, an open source site that reads new papers and '
-        'preprints for researchers.' % (title, letter_name),
-        'We can also email you each time a new paper cites it, with the sentence where it does. It is free for your '
-        'own paper and takes one click with Google:\n%s' % paper_url,
+        '“%s” is one of the six papers picked this week for “%s”, the free weekly letter of SummarizePaper.com, '
+        'an open source site I run that reads new papers and preprints for researchers. It now has a '
+        'plain-language summary there.' % (title, letter_name),
+        'The site can also email you each time a new paper cites it, with the sentence where it does. It is free '
+        'for your own paper and takes one click with Google:\n%s' % paper_url,
         'Best regards,\n%s' % settings.OUTREACH_SIGNATURE,
     ])
     return subject, body
@@ -140,8 +139,8 @@ def short_title(title, limit=60):
 
 def footer(prospect):
     url = '%s/en/outreach/stop/%s/' % (SITE, signing.dumps(prospect.email, salt=OPTOUT_SALT))
-    return ('We found your address on the arXiv version of your paper. This is the only email we send you unless '
-            'you create an account. Never email me: %s' % url), url
+    return ('I found your address on the arXiv version of your paper. This is the only email you will get from me '
+            'unless you create an account. Never email me again: %s' % url), url
 
 
 # --- the hourly steps -----------------------------------------------------------------------------------------
@@ -195,16 +194,13 @@ def prepare(now, limit=PREPARE_PER_RUN, fetch=fetch_emails):
 
 
 def send_one(prospect):
-    text_footer, stop_url = footer(prospect)
+    """A plain-text email from a person, like one written by hand: Gmail filed the HTML version with its
+    List-Unsubscribe header, sent from contact@, under Updates rather than the main inbox (test of 2026-12-01), and
+    clicks fell. The stop link stays in the text."""
+    text_footer, _stop_url = footer(prospect)
     text = '%s\n\n--\n%s\n' % (prospect.body, text_footer)
-    html = '<div style="font-family:sans-serif;font-size:15px;line-height:1.5">%s<p style="color:#666;font-size:12px">%s</p></div>' % (
-        ''.join('<p>%s</p>' % urlize(escape(p)).replace('\n', '<br>') for p in prospect.body.split('\n\n')),
-        urlize(escape(text_footer)))
-    message = EmailMultiAlternatives(prospect.subject, text, settings.OUTREACH_FROM_EMAIL, [prospect.email],
-                                     reply_to=[settings.OUTREACH_REPLY_TO],
-                                     headers={'List-Unsubscribe': '<%s>' % stop_url})
-    message.attach_alternative(html, 'text/html')
-    message.send()
+    EmailMessage(prospect.subject, text, settings.OUTREACH_FROM_EMAIL, [prospect.email],
+                 reply_to=[settings.OUTREACH_REPLY_TO]).send()
 
 
 def send_approved(now, budget):

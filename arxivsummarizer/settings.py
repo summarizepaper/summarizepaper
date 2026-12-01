@@ -47,9 +47,9 @@ SECRETCMTA = os.getenv('SECRETCMTA')
 DEFAULT_FROM_EMAIL = 'SummarizePaper <contact@summarizepaper.com>'
 # the emails to people without an account (summarizer/outreach.py), approved one by one on /admin/prospection/:
 # best from an address of a subdomain, so that complaints do not weigh on the domain of the account emails
-OUTREACH_FROM_EMAIL = os.getenv('OUTREACH_FROM_EMAIL', DEFAULT_FROM_EMAIL)
+OUTREACH_FROM_EMAIL = os.getenv('OUTREACH_FROM_EMAIL', 'Quentin Kral <quentin@summarizepaper.com>')
 OUTREACH_REPLY_TO = os.getenv('OUTREACH_REPLY_TO', 'contact@summarizepaper.com')
-OUTREACH_SIGNATURE = os.getenv('OUTREACH_SIGNATURE', 'The SummarizePaper team')
+OUTREACH_SIGNATURE = os.getenv('OUTREACH_SIGNATURE', 'Quentin Kral\nSummarizePaper.com')
 # the site's Bluesky accounts by theme of the weekly letters (summarizer/bluesky.py), JSON:
 # {"ai": {"handle": "...", "password": "<app password>"}, "*": {...}}
 try:
