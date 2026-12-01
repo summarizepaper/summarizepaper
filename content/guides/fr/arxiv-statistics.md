@@ -1,7 +1,8 @@
 ---
-title: "Statistiques arXiv 2026 : soumissions par an, croissance et principales catégories"
-description: "Combien d'articles compte arXiv, à quel rythme les soumissions augmentent et quelles catégories dominent, d'après les données d'arXiv, octobre 2026."
+title: "Statistiques arXiv 2026 : soumissions, croissance, catégories et calendrier"
+description: "Combien d'articles compte arXiv, à quel rythme les soumissions augmentent, quelles catégories dominent et quand les nouveaux articles sont annoncés."
 date: 2026-10-25
+updated: 2026-12-01
 faq:
   - q: "Combien d'articles y a-t-il sur arXiv ?"
     a: "arXiv avait reçu 3 215 245 soumissions au 18 octobre 2026, selon ses statistiques mensuelles de soumissions."
@@ -13,6 +14,8 @@ faq:
     a: "En 2025, cs.CV (vision par ordinateur) a reçu 27 739 soumissions et cs.LG (apprentissage automatique) 25 747, les deux plus grandes catégories, suivies de cs.CL (calcul et langage) avec 16 942."
   - q: "Quelle part des articles d'arXiv relève de l'informatique ?"
     a: "L'informatique représentait 45,3 % des soumissions à arXiv en 2025, contre 34,8 % en 2022, et 47,6 % de janvier à septembre 2026."
+  - q: "Quelle est l'heure limite de soumission sur arXiv ?"
+    a: "La limite quotidienne d'arXiv est 14 h, heure de l'Est des États-Unis (20 h à Paris la plus grande partie de l'année), du lundi au vendredi. Un article soumis avant est annoncé le jour même à 20 h heure de l'Est (2 h du matin à Paris), sauf le vendredi : il paraît alors le dimanche soir, car il n'y a pas d'annonce le vendredi ni le samedi."
   - q: "D'où viennent ces données ?"
     a: "Des statistiques d'arXiv elles-mêmes : le fichier des soumissions mensuelles sur arxiv.org/stats et le rapport Submissions by Category sur info.arxiv.org. SummarizePaper a téléchargé les deux le 18 octobre 2026."
 sources:
@@ -22,6 +25,8 @@ sources:
     url: "https://arxiv.org/stats/get_monthly_submissions"
   - label: "arXiv, Submissions by Category since 2022 (téléchargé le 2026-10-18)"
     url: "https://info.arxiv.org/about/reports/submission_category_by_year.html"
+  - label: "arXiv, Availability of submissions (calendrier des annonces)"
+    url: "https://info.arxiv.org/help/availability.html"
   - label: "Taxonomie des catégories d'arXiv"
     url: "https://arxiv.org/category_taxonomy"
 ---
@@ -176,6 +181,25 @@ En comparant janvier–septembre 2026 à janvier–septembre 2025 (arXiv, Submis
 cs.AI est passée de cinquième plus grande catégorie en 2025 à quasi-égalité avec cs.CL pour la troisième place en 2026.
 
 Ce que les gens choisissent de lire donne une autre image : voir [quelles catégories arXiv les lecteurs résument](https://www.summarizepaper.com/fr/guides/what-researchers-summarize/), où les modèles de langage sont 2,8 fois surreprésentés et les mathématiques presque absentes.
+
+## Calendrier de soumission arXiv : quand les nouveaux articles sont-ils annoncés ?
+
+arXiv annonce les nouveaux articles une fois par jour, à **20 h heure de l'Est des États-Unis**, du dimanche au jeudi. Chaque lot se ferme à **14 h heure de l'Est** : tout ce qui a été soumis depuis la limite précédente part dans l'annonce suivante.
+
+| Soumis entre (heure de l'Est) | Annoncé (heure de l'Est) |
+| --- | --- |
+| lundi 14 h et mardi 14 h | mardi 20 h |
+| mardi 14 h et mercredi 14 h | mercredi 20 h |
+| mercredi 14 h et jeudi 14 h | jeudi 20 h |
+| jeudi 14 h et vendredi 14 h | dimanche 20 h |
+| vendredi 14 h et lundi 14 h | lundi 20 h |
+
+- **À Paris**, la limite tombe à 20 h et l'annonce à 2 h du matin la plus grande partie de l'année. Pendant les quelques semaines où les changements d'heure européen et américain sont décalés (fin mars, fin octobre), c'est une heure plus tôt : 19 h et 1 h.
+- **Vendredi et samedi** : pas d'annonce. Un article soumis le vendredi après-midi paraît le lundi soir.
+- **Jours fériés** : arXiv reporte certaines annonces, par exemple autour de Thanksgiving ou de Noël (25 décembre 2026, 1er janvier 2027), et les liste sur [sa page de disponibilité](https://info.arxiv.org/help/availability.html). Sa [page d'heure locale](https://arxiv.org/localtime) donne la prochaine limite dans votre fuseau.
+- **Modifications** faites avant la limite de 14 h : elles ne retardent pas l'annonce.
+
+Pour voir les nouveaux articles de vos catégories sans ouvrir les listes à 2 h du matin, l'[alerte quotidienne gratuite](https://www.summarizepaper.com/fr/digest/) vous les envoie le lendemain matin, chacun avec un court résumé.
 
 ## Plus de données sur la publication scientifique
 

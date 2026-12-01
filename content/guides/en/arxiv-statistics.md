@@ -1,7 +1,8 @@
 ---
-title: "arXiv statistics 2026: submissions per year, growth and top categories"
-description: "How many papers are on arXiv, how fast submissions grow and which categories dominate, from arXiv's own data, updated October 2026."
+title: "arXiv statistics 2026: submissions, growth, top categories and schedule"
+description: "How many papers are on arXiv, how fast submissions grow, which categories dominate and when new papers are announced, from arXiv's own data."
 date: 2026-10-18
+updated: 2026-12-01
 faq:
   - q: "How many papers are on arXiv?"
     a: "arXiv had received 3,215,245 submissions as of 18 October 2026, according to its monthly submissions statistics."
@@ -13,6 +14,8 @@ faq:
     a: "In 2025, cs.CV (computer vision) received 27,739 submissions and cs.LG (machine learning) 25,747, the two largest categories, followed by cs.CL (computation and language) with 16,942."
   - q: "What share of arXiv papers are computer science?"
     a: "Computer science accounted for 45.3% of arXiv submissions in 2025, up from 34.8% in 2022, and for 47.6% from January to September 2026."
+  - q: "What is the arXiv submission deadline?"
+    a: "arXiv's daily cutoff is 14:00 US Eastern time (18:00 UTC in summer, 19:00 UTC in winter), Monday to Friday. A paper submitted before it is announced the same day at 20:00 Eastern, except on Friday: Friday papers appear on Sunday evening, since Friday and Saturday have no announcement."
   - q: "Where does this data come from?"
     a: "From arXiv's own statistics: the monthly submissions file at arxiv.org/stats and the Submissions by Category report on info.arxiv.org. SummarizePaper downloaded both on 18 October 2026."
 sources:
@@ -22,6 +25,8 @@ sources:
     url: "https://arxiv.org/stats/get_monthly_submissions"
   - label: "arXiv, Submissions by Category since 2022 (downloaded 2026-10-18)"
     url: "https://info.arxiv.org/about/reports/submission_category_by_year.html"
+  - label: "arXiv, Availability of submissions (announcement schedule)"
+    url: "https://info.arxiv.org/help/availability.html"
   - label: "arXiv category taxonomy"
     url: "https://arxiv.org/category_taxonomy"
 ---
@@ -177,6 +182,25 @@ Comparing January–September 2026 with January–September 2025 (arXiv, Submiss
 cs.AI went from the fifth-largest category in 2025 to nearly tied with cs.CL for third place in 2026.
 
 What people choose to read is a different picture: see [which arXiv categories readers summarize](https://www.summarizepaper.com/en/guides/what-researchers-summarize/), where language models are 2.8 times over-represented and mathematics almost absent.
+
+## arXiv submission schedule: when are new papers announced?
+
+arXiv announces new papers once a day, at **20:00 US Eastern time**, from Sunday to Thursday. Each batch closes at **14:00 Eastern**: everything submitted since the previous cutoff goes out in the next announcement.
+
+| Submitted between (US Eastern) | Announced (US Eastern) |
+| --- | --- |
+| Monday 14:00 and Tuesday 14:00 | Tuesday 20:00 |
+| Tuesday 14:00 and Wednesday 14:00 | Wednesday 20:00 |
+| Wednesday 14:00 and Thursday 14:00 | Thursday 20:00 |
+| Thursday 14:00 and Friday 14:00 | Sunday 20:00 |
+| Friday 14:00 and Monday 14:00 | Monday 20:00 |
+
+- **In UTC**, the cutoff is 18:00 in summer (EDT) and 19:00 in winter (EST); announcements come out at 00:00 or 01:00 UTC the next day. In Central Europe (Paris, Berlin), that is a 20:00 cutoff and a 02:00 announcement, local time, for most of the year.
+- **Friday and Saturday** have no announcement. A paper submitted on Friday afternoon appears on Monday evening.
+- **Holidays**: arXiv defers some announcements, for instance around Thanksgiving or Christmas (25 December 2026, 1 January 2027), and lists them on [its availability page](https://info.arxiv.org/help/availability.html). Its [local time page](https://arxiv.org/localtime) gives the next deadline in your time zone.
+- **Edits** made before the 14:00 cutoff do not delay the announcement.
+
+To see the new papers of your categories without opening the listings at 20:00, the free [daily paper alert](https://www.summarizepaper.com/en/digest/) emails them the next morning, each with a short summary.
 
 ## More research publishing data
 
