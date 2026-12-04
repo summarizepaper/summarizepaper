@@ -21,6 +21,7 @@ memory), which a dyno cannot read (only memory.limit_in_bytes is exposed). On
 hours: a limit of 600 never fired.
 """
 import collections
+import gc
 import logging
 import os
 import signal
@@ -63,8 +64,8 @@ def report(level=logging.WARNING, note=''):
     frames = sys._current_frames()
     counts = collections.Counter(where(frames[t.ident]) for t in threading.enumerate() if t.ident in frames)
     pool = pool_stats()
-    logger.log(level, 'threadwatch: %d threads; %s MB (%s swapped); pool %s%s; %s', threading.active_count(),
-               memory_mb(), memory_mb(('VmSwap',)),
+    logger.log(level, 'threadwatch: %d threads; %s MB (%s swapped; %s); pool %s%s; %s', threading.active_count(),
+               memory_mb(), memory_mb(('VmSwap',)), memory_parts(),
                '%d/%d in use (max %d), %d waiting' % pool if pool else 'none', note,
                '; '.join('%d x %s' % (n, place) for place, n in counts.most_common(8)))
 
@@ -77,6 +78,20 @@ def memory_mb(names=('VmRSS', 'VmSwap')):
     except OSError:
         return None
     return sum(int(fields.get(name, '0 kB').split()[0]) for name in names) // 1024
+
+
+def memory_parts():
+    """Where the process's memory is, to follow what grows over hours (Heroku's memory_total gains about 200 MB
+    more than VmRSS + VmSwap after 15 hours): anonymous, file-backed and shared resident MB, open files and
+    sockets, and the objects Python's collector tracks."""
+    parts = ['%s %s' % (label, memory_mb((name,))) for label, name in
+             (('anon', 'RssAnon'), ('file', 'RssFile'), ('shmem', 'RssShmem'))]
+    try:
+        links = [os.readlink('/proc/self/fd/%s' % fd) for fd in os.listdir('/proc/self/fd')]
+    except OSError:
+        links = []
+    sockets = sum(link.startswith('socket:') for link in links)
+    return '; '.join(parts + ['%d fds (%d sockets)' % (len(links), sockets), '%d objects' % len(gc.get_objects())])
 
 
 def stuck():
