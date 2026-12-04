@@ -86,10 +86,16 @@ def memory_parts():
     sockets, and the objects Python's collector tracks."""
     parts = ['%s %s' % (label, memory_mb((name,))) for label, name in
              (('anon', 'RssAnon'), ('file', 'RssFile'), ('shmem', 'RssShmem'))]
+    links = []
     try:
-        links = [os.readlink('/proc/self/fd/%s' % fd) for fd in os.listdir('/proc/self/fd')]
+        fds = os.listdir('/proc/self/fd')
     except OSError:
-        links = []
+        fds = []
+    for fd in fds:
+        try:
+            links.append(os.readlink('/proc/self/fd/%s' % fd))
+        except OSError:
+            pass  # closed since the listing (the listing's own descriptor, for one)
     sockets = sum(link.startswith('socket:') for link in links)
     return '; '.join(parts + ['%d fds (%d sockets)' % (len(links), sockets), '%d objects' % len(gc.get_objects())])
 
