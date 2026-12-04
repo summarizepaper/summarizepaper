@@ -438,7 +438,10 @@ def figure_of(paper):
 
 
 def fetch_figure(arxiv_id):
-    """Store the first figure of the paper, shrunk to the picture's size, for a week (or that it has none, for a day)."""
+    """Store the first figure of the paper, shrunk to its box in the picture, for a day (or that it has none).
+
+    At twice the box (880 px wide) and for a week, 399 figures of about 53 KB were 93% of the 30 MB Redis on
+    4 December, and evictions began; the picture itself stays a week in Cloudflare, so a day is enough here."""
     import requests
     from django.core.cache import cache
     from django.db import connection
@@ -467,11 +470,11 @@ def fetch_figure(arxiv_id):
             flat = Image.new('RGB', picture.size, 'white')
             picture = picture.convert('RGBA')
             flat.paste(picture, mask=picture.getchannel('A'))
-            flat.thumbnail((FIGURE_WIDTH * 2, (FOOTER - 96) * 2), Image.LANCZOS)
+            flat.thumbnail((FIGURE_WIDTH, FOOTER - 68), Image.LANCZOS)  # card() shrinks it to this box at most
             out = io.BytesIO()
             flat.save(out, 'JPEG', quality=82, optimize=True)
             credit = '%s · %s' % ((figure.get('label') or 'Figure').rstrip(' :.'), sources.license_label(paper.license))
-            cache.set(FIGURE_KEY % arxiv_id, (out.getvalue(), credit), 7 * 86400)
+            cache.set(FIGURE_KEY % arxiv_id, (out.getvalue(), credit), 86400)
             return
         cache.set(FIGURE_KEY % arxiv_id, b'', 86400)
     except Exception:
