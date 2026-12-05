@@ -46,13 +46,14 @@
     <a href="{% if neighbourhood %}#closest{% else %}#closest-search{% endif %}" class="action" data-funnel="paper_action_similar"><i class="fas fa-project-diagram"></i> {% trans 'Similar papers' %}</a>
     {% if not arxiv_id|is_external %}<a href="https://arxiv.org/pdf/{{ arxiv_id|dash_slash }}" target="_blank" rel="noopener" class="action" data-pdf-panel data-funnel="paper_action_pdf"><i class="fas fa-file-pdf"></i> {% trans 'View the PDF' %}</a>{% endif %}
     <a href="/{{ LANGUAGE_CODE }}/bibtex/{{ arxiv_id }}/" rel="nofollow" data-citation aria-haspopup="dialog" class="action" data-funnel="paper_action_cite"><i class="fas fa-quote-right"></i> {% trans 'Cite' %}</a>
+    {% if show_figures %}<a href="#figures" class="action" data-figures-action hidden data-funnel="paper_action_figures"><i class="fas fa-image"></i> {% trans 'Figures' %}</a>{% endif %}
     <a href="#tools" class="action" data-funnel="paper_action_save"><i class="fas fa-bookmark"></i> {% trans 'Save' %}</a>
     {% if topic %}<a href="/{{ LANGUAGE_CODE }}/search-results/?q={{ topic|urlencode }}" rel="nofollow" class="action" data-funnel="paper_action_follow"><i class="fas fa-bell"></i> {% trans 'Follow this topic' %}</a>{% endif %}
     {% if share %}<a href="#share" class="action action-share" data-funnel="paper_action_share"><i class="fas fa-share-alt"></i> {% trans 'Share' %}</a>{% endif %}
   </nav>
 
   {% if insight or notes or keywords %}
-  <section class="essentials" id="essentials" aria-labelledby="essentials-title">
+  <section class="essentials" id="essentials" aria-labelledby="essentials-title" data-more="{% trans 'See all the essentials' %}">
     <h2 id="essentials-title">{% trans 'The essentials' %}</h2>
     {% if insight %}
       <p class="tldr">{{ insight.tldr }}</p>
@@ -98,6 +99,30 @@
       </span>
     </div>
     {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="quick-ask" aria-labelledby="quick-ask-title">
+    <h2 id="quick-ask-title"><i class="fas fa-comments" aria-hidden="true"></i> {% trans 'A question about this paper?' %}</h2>
+    <p>{% if public %}{% trans 'The AI assistant reads the full text and shows the passage of the paper behind each answer.' %}{% else %}{% trans 'The assistant only has the abstract of this paper: it will say when a question needs more.' %}{% endif %}</p>
+    <form class="quick-ask-form">
+      <input type="text" maxlength="6000" placeholder="{% trans 'Your question…' %}" aria-label="{% trans 'Your question' %}">
+      <button type="submit" class="btn">{% trans 'Ask' %}</button>
+    </form>
+    <div class="quick-ask-suggestions" aria-label="{% trans 'Suggested questions' %}">
+      <button type="button" data-question="{% trans 'What is the main result, with its numbers?' %}">{% trans 'Main result' %}</button>
+      <button type="button" data-question="{% trans 'How was the study done: data, method and assumptions?' %}">{% trans 'Method' %}</button>
+      <button type="button" data-question="{% trans 'What are the limitations of this study?' %}">{% trans 'Limitations' %}</button>
+      <button type="button" data-question="{% trans 'What is new compared with earlier work?' %}">{% trans 'What is new' %}</button>
+      {% for topic in ask_topics %}<button type="button" data-question="{% blocktrans %}What does this paper say about {{ topic }}?{% endblocktrans %}">{{ topic|capfirst }}</button>{% endfor %}
+    </div>
+  </section>
+
+  {% if show_figures %}
+  <section class="paper-figures" id="figures" aria-labelledby="figures-title" hidden>
+    <h2 id="figures-title">{% trans 'Figures of the paper' %} <span class="paper-figures-count"></span></h2>
+    <div class="paper-figures-strip" tabindex="0" aria-label="{% trans 'Figures of the paper' %}"></div>
+    <p class="paper-figures-note">{% trans 'From the original paper, under its license. Click a figure to enlarge it, or ask the assistant about it.' %}</p>
   </section>
   {% endif %}
 

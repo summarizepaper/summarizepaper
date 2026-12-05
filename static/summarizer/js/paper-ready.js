@@ -7,6 +7,18 @@
     root.querySelectorAll('.message-tabs li').forEach(function (tab, i) {tab.classList.toggle('active', i === index);});
     root.querySelectorAll('.message-tab').forEach(function (panel, i) {panel.hidden = i !== index; panel.style.display = i === index ? 'block' : 'none';});
   };
+  // On a phone the essentials run over several screens: the summary and three findings, the rest on demand.
+  function foldEssentials(root) {
+    var box = root.querySelector('.essentials'), list = box && box.querySelector('.paper-key-points');
+    if (!list || !window.matchMedia || !window.matchMedia('(max-width: 600px)').matches) return;
+    if (list.children.length <= 3 && !list.nextElementSibling) return;
+    var more = document.createElement('button');
+    more.type = 'button'; more.className = 'essentials-more btn btn-ghost btn-sm'; more.textContent = box.dataset.more;
+    more.setAttribute('aria-expanded', 'false');
+    list.after(more);
+    box.classList.add('is-folded');
+    more.addEventListener('click', function () {box.classList.remove('is-folded'); more.remove();});
+  }
   function init() {
     var root = document.getElementById('paper-detail');
     if (!root || root.dataset.mounted) return;
@@ -56,6 +68,7 @@
     });
     var toggle = root.querySelector('#chatbot-toggle');
     if (toggle) toggle.addEventListener('click', function (event) {event.preventDefault(); var help = root.querySelector('.chatbot-instructions'); help.style.display = help.style.display === 'none' ? 'block' : 'none';});
+    foldEssentials(root);
     var form = root.querySelector('.chatbot-form');
     if (!form) return;
     var input = form.querySelector('textarea, input[type="text"]'), messages = root.querySelector('.chatbot-messages');
@@ -64,11 +77,42 @@
     var nudge = root.querySelector('#account-nudge'), tools = window.SPChatTools, labels = root.dataset;
     var share = root.querySelector('#share-conversation'), reading = root.querySelector('#chat-reading');
     var refreshQuota = tools ? tools.quota(root.querySelector('#chat-quota'), labels.quotaUrl) : function () {};
-    var grow = tools && input.tagName === 'TEXTAREA' ? tools.questionBox(input, function () {ask(input.value);}) : function () {};
+    var grow = tools && input.tagName === 'TEXTAREA' ? tools.questionBox(input, function () {
+      var source = input.dataset.origin === 'figure' ? 'figure' : 'chat';
+      delete input.dataset.origin;
+      ask(input.value, source);
+    }) : function () {};
     if (tools) tools.share(root, function () {return labels.paper;});
     root.querySelectorAll('.chat-suggestions button').forEach(function (suggestion) {
-      suggestion.addEventListener('click', function () {ask(suggestion.dataset.question);});
+      suggestion.addEventListener('click', function () {ask(suggestion.dataset.question, 'suggestion');});
     });
+    // The same chat from under the essentials: the question goes to the assistant, and the page follows it there.
+    var assistant = root.querySelector('#assistant'), quick = root.querySelector('.quick-ask'), quickButton = null;
+    function askFromTop(question, source) {
+      if (!String(question || '').trim()) return;
+      ask(question, source);
+      var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (assistant) assistant.scrollIntoView({behavior: still ? 'auto' : 'smooth', block: 'start'});
+    }
+    if (quick) {
+      var quickForm = quick.querySelector('.quick-ask-form'), quickInput = quickForm.querySelector('input');
+      quickButton = quickForm.querySelector('button');
+      quickForm.addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (busy) return;
+        var question = quickInput.value; quickInput.value = '';
+        askFromTop(question, 'top');
+      });
+      quick.querySelectorAll('.quick-ask-suggestions button').forEach(function (suggestion) {
+        suggestion.addEventListener('click', function () {if (!busy) askFromTop(suggestion.dataset.question, 'top_suggestion');});
+      });
+    }
+    // Where questions come from, by fixed labels only (never the question itself).
+    function track(source) {
+      try {
+        if (window.umami) Promise.resolve(window.umami.track('paper_question', {source: source})).catch(function () {});
+      } catch (_) { /* analytics never stops a question */ }
+    }
     // what the assistant reads of the paper: its full text, part of it, or its abstract
     function showReading(data) {
       var paper = data && data.papers && data.papers[0];
@@ -85,6 +129,7 @@
     }
     function finish(response) {
       busy = false; button.disabled = false; spinner.style.display = 'none';
+      if (quickButton) quickButton.disabled = false;
       if (stop) stop.hidden = true;
       if (response) {actions(response); refreshQuota();}
       if (share) share.disabled = !messages.querySelector('.chatbot-response');
@@ -118,9 +163,11 @@
       currentResponse = null; pendingFigures = null; finish(done); scroll();
       if (nudge) nudge.hidden = false;  // after a first answer: a free account keeps the conversation
     }
-    function ask(question) {
+    function ask(question, source) {
       question = String(question || '').trim(); if (!question || busy) return;
+      track(source || 'followup');
       busy = true; button.disabled = true; spinner.style.display = 'block'; lastQuestion = question;
+      if (quickButton) quickButton.disabled = true;
       if (stop) stop.hidden = false;
       var msg = document.createElement('div'); msg.className = 'chatbot-message'; msg.textContent = root.dataset.user + ' ' + question; messages.appendChild(msg); input.value = ''; grow(); scroll();
       function send() {socket.send(JSON.stringify({message: question, count: root.dataset.public === '1' ? 0 : 1}));}
@@ -129,7 +176,12 @@
       socket.addEventListener('message', receive); socket.addEventListener('open', send, {once: true});
       socket.addEventListener('close', error); socket.addEventListener('error', error);
     }
-    form.addEventListener('submit', function (event) {event.preventDefault(); ask(input.value);});
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var source = input.dataset.origin === 'figure' ? 'figure' : 'chat';
+      delete input.dataset.origin;
+      ask(input.value, source);
+    });
     if (stop) stop.addEventListener('click', function () {
       if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({stop: true}));
     });

@@ -25039,3 +25039,39 @@ msgstr ""
 "Oui. Écrivez-nous par la <a href=\"%(contact_url)s\">page de contact</a> en "
 "indiquant l'identifiant arXiv de l'article. Nous supprimons sa page, ses "
 "résumés et les données gardées à son sujet, et le site ne le traite plus."
+
+msgid "Figures of the paper"
+msgstr "Figures de l’article"
+
+msgid ""
+"From the original paper, under its license. Click a figure to enlarge it, or"
+" ask the assistant about it."
+msgstr ""
+"Tirées de l’article original, selon sa licence. Cliquez sur une figure pour "
+"l’agrandir, ou posez une question à l’assistant à son sujet."
+
+msgid "A question about this paper?"
+msgstr "Une question sur cet article ?"
+
+msgid ""
+"The AI assistant reads the full text and shows the passage of the paper "
+"behind each answer."
+msgstr ""
+"L’assistant IA lit le texte intégral et montre le passage de l’article sur "
+"lequel s’appuie chaque réponse."
+
+msgid "Ask"
+msgstr "Demander"
+
+msgid "Your question…"
+msgstr "Votre question…"
+
+#, python-format
+msgid "What does this paper say about %(topic)s?"
+msgstr "Que dit cet article sur « %(topic)s » ?"
+
+msgid "About {figure}: "
+msgstr "À propos de la {figure} : "
+
+msgid "See all the essentials"
+msgstr "Voir tout l’essentiel"

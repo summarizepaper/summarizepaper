@@ -59,6 +59,7 @@
       var draft = questionPrefix && input.value.indexOf(questionPrefix) === 0 ? input.value.slice(questionPrefix.length) : input.value;
       questionPrefix = prefix;
       input.value = (prefix + draft).slice(0, input.maxLength > 0 ? input.maxLength : 6000);
+      input.dataset.origin = 'figure';
       input.dispatchEvent(new Event('input', {bubbles: true}));
       input.focus();
     }
@@ -192,7 +193,29 @@
       element.appendChild(section);
       typeset(section);
     };
+    // On a paper's page, the figures also get their own section under the essentials, shown only once some load.
+    function showcase() {
+      var shelf = box.dataset.paper && document.getElementById('figures');
+      if (!shelf || shelf.dataset.loaded) return;
+      shelf.dataset.loaded = '1';
+      var id = canonical(box.dataset.paper);
+      fetch(box.dataset.url.replace('PAPER_ID', encodeURIComponent(id)), {credentials: 'same-origin'})
+        .then(function (response) {return response.json();})
+        .then(function (data) {
+          if (!data || data.status !== 'ready') return;
+          var figures = (data.figures || []).filter(function (f) {return (f.images || []).some(imageURL);});
+          if (!figures.length) return;
+          responses.set(id, data);
+          var strip = shelf.querySelector('.paper-figures-strip');
+          figures.forEach(function (figure) {strip.appendChild(createCard(figure, data));});
+          shelf.querySelector('.paper-figures-count').textContent = '(' + figures.length + ')';
+          shelf.hidden = false;
+          document.querySelectorAll('[data-figures-action]').forEach(function (a) {a.hidden = false;});
+          typeset(strip);
+        }).catch(function () {});
+    }
     refresh();
+    showcase();
   }
   window.SPChatFigures = window.SPChatFigures || {};
   window.SPChatFigures.init = function (root) {(root || document).querySelectorAll('.chat-figures').forEach(mount);};

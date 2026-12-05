@@ -7,7 +7,7 @@
   data-error="{% trans 'Figures could not be loaded. You can retry without interrupting the chat.' %}"
   data-pending="{% trans 'This paper is still being prepared. Try again in a moment.' %}"
   data-none="{% trans 'Select a paper to view its figures.' %}" data-source="{% trans 'View in the original paper' %}"
-  data-ask="{% trans 'Ask about this figure' %}" data-question="{% trans 'About {figure} in the paper {paper} ({id}): ' %}"
+  data-ask="{% trans 'Ask about this figure' %}" data-question="{% if figure_paper and not figure_chat_url %}{% trans 'About {figure}: ' %}{% else %}{% trans 'About {figure} in the paper {paper} ({id}): ' %}{% endif %}"
   data-vision-used="{% trans 'Figures provided to the assistant for this answer:' %}"
   data-vision-unavailable="{% trans 'The requested figures could not be analyzed visually. This answer relies on the available text and captions.' %}"
   data-enlarge="{% trans 'Enlarge figure' %}" data-image-error="{% trans 'This image could not be loaded. View it in the original paper.' %}">

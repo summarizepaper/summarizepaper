@@ -55,6 +55,20 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+def ask_topics(keywords, limit=2):
+    """Two of the paper's keywords as suggested questions: short ones, each its own topic (some lists use ';')."""
+    topics = []
+    for keyword in keywords or []:
+        for part in str(keyword).split(';'):
+            part = part.strip(' .\'"[]')
+            if 3 <= len(part) <= 40 and part.lower() not in (t.lower() for t in topics):
+                # a common noun goes lower case in the question, an acronym (second letter upper case) stays
+                topics.append(part if part[1:2].isupper() else part[:1].lower() + part[1:])
+            if len(topics) == limit:
+                return topics
+    return topics
+
+
 @require_GET
 def robots_txt(request):
     lines = [
@@ -1189,6 +1203,9 @@ def arxividpage(request, arxiv_id, error_message=None, cat=None, _fragment=False
                 'cc_format':cc_format,
                 'toolong':toolong,
                 'public':public,
+                # Fetching a gallery reads the paper's HTML on arXiv or its publisher: for readers, not crawlers.
+                'show_figures':public and not access.crawler(request),
+                'ask_topics':ask_topics(keywords),
                 'total_votes':total_votes,
                 'chathistory':chathistory,
                 'my_collections':library.paper_collections(request.user, arxiv_id),
