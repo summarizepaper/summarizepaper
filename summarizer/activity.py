@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.db.models import Count, Q
 from django.db.models.functions import TruncDate
 from django.urls import NoReverseMatch, reverse
@@ -109,15 +110,40 @@ def _daily(query, field='created', distinct=None):
 
 
 def _series(start, end, staff=False):
-    """{key: {Paris date: number}} of the actions of each kind between start and end."""
+    """{key: {Paris date: number}} of the actions of each kind between start and end. The days before today do not
+    change: they are cached (SERIES_CACHE), only today is counted again, since the 14 days took 4 seconds and the
+    page timed out when robots loaded the site."""
+    today_start = day_bounds(today())[0]
+    if end <= today_start or start >= today_start:
+        return _cached_series(start, end, staff) if end <= today_start else _count_series(start, end, staff)
+    past, now = _cached_series(start, today_start, staff), _count_series(today_start, end, staff)
+    return {key: {**past[key], **now[key]} for key in past}
+
+
+SERIES_CACHE = 6 * 3600
+
+
+def _cached_series(start, end, staff):
+    key = 'activity-series:%s:%s:%d' % (start.isoformat(), end.isoformat(), staff)
+    found = cache.get(key)
+    if found is None:
+        found = _count_series(start, end, staff)
+        cache.set(key, found, SERIES_CACHE)
+    return found
+
+
+def _count_series(start, end, staff=False):
     span = {'created__gte': start, 'created__lt': end}
     rows = lambda model, **extra: _without_staff(model.objects.filter(**span, **extra), staff)
-    views = _visits(start, end, staff)
+    people = _people(start, end)
+    views = _visits(start, end, staff, people)
     premium = collections.Counter(_daily(rows(UserPlan, paid=True)))
     premium.update(_daily(rows(PremiumGrant)))
+    # robots: every visitor of the day but the people (a visitor hash is one browser on one day)
+    everyone, humans = _daily(PageView.objects.filter(**span), distinct='visitor'), _daily(PageView.objects.filter(**span, visitor__in=people), distinct='visitor')
     return {
         'visitors': _daily(views, distinct='visitor'),
-        'robots': _daily(PageView.objects.filter(**span).exclude(visitor__in=_people(start, end)), distinct='visitor'),
+        'robots': {day: n - humans.get(day, 0) for day, n in everyone.items()},
         'views': _daily(views),
         'signup': _daily(_without_staff(User.objects.filter(date_joined__gte=start, date_joined__lt=end), staff), 'date_joined'),
         'summary': _daily(rows(PaperHistory)),
@@ -137,13 +163,15 @@ def _people(start, end):
     span = {'created__gte': start, 'created__lt': end}
     faked = PageView.objects.filter(**span, referrer__in=visits.ENGINES, view__in=visits.UNLISTED).values('visitor')
     direct = PageView.objects.filter(**span, first=True, referrer='', source='', view__in=visits.UNLISTED).values('visitor')
-    return PageView.objects.filter(Q(human=True, user__isnull=True) & ~Q(visitor__in=faked) & ~Q(visitor__in=direct)
-                                   | Q(user__isnull=False), **span).values('visitor')
+    # a list, not a subquery: the subquery ran again (with its NOT IN) in every count of the visits
+    return list(set(PageView.objects.filter(Q(human=True, user__isnull=True) & ~Q(visitor__in=faked) & ~Q(visitor__in=direct)
+                                            | Q(user__isnull=False), **span).values_list('visitor', flat=True)))
 
 
-def _visits(start, end, staff=False):
+def _visits(start, end, staff=False, people=None):
     """The pages people opened between start and end, without the team's unless staff."""
-    views = _without_staff(PageView.objects.filter(created__gte=start, created__lt=end), staff).filter(visitor__in=_people(start, end))
+    people = _people(start, end) if people is None else people
+    views = _without_staff(PageView.objects.filter(created__gte=start, created__lt=end), staff).filter(visitor__in=people)
     return views if staff else views.exclude(visitor__in=_staff_visitors(start, end))
 
 

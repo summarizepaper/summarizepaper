@@ -2,6 +2,7 @@
 import datetime
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 
@@ -12,6 +13,7 @@ from summarizer.models import AIassistant, Generated, PageView, PaperHistory, Se
 
 class ActivityTests(TestCase):
     def setUp(self):
+        cache.clear()  # the counts of past days are cached (activity._cached_series)
         self.staff = User.objects.create_user('staff', email='staff@example.com', password='x', is_staff=True, is_superuser=True)
         self.reader = User.objects.create_user('reader', email='reader@example.com', password='x')
         PaperHistory.objects.create(arxiv_id='2410.12345', user=self.reader, lang='fr')
@@ -71,6 +73,7 @@ class PageViewTests(TestCase):
     BROWSER = {'HTTP_USER_AGENT': 'Mozilla/5.0 Firefox/140.0', 'HTTP_SEC_FETCH_DEST': 'document'}
 
     def setUp(self):
+        cache.clear()
         self.reader = User.objects.create_user('reader', email='reader@example.com', password='x')
         self.staff = User.objects.create_user('staff', email='staff@example.com', password='x', is_staff=True)
 
