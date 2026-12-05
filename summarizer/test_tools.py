@@ -2582,6 +2582,28 @@ class ThreadwatchTests(ToolsTestCase):
         restart.assert_not_called()
         self.assertEqual(state['stuck_for'], 0)
 
+    def test_nearly_all_database_connections_taken_alerts_sentry_with_who_holds_them(self):
+        from summarizer import threadwatch
+        state = {'checks': 0, 'stuck_for': 0}
+        held = (17, 'scheduler.1 12 (active 12); web.1 5 (idle 5, idle for 900 s)')
+        with mock.patch('summarizer.threadwatch.db_sessions', return_value=held), \
+             mock.patch('summarizer.threadwatch.pool_stats', return_value=None), \
+             mock.patch('summarizer.threadwatch.memory_mb', return_value=380), \
+             mock.patch('summarizer.threadwatch.restart') as restart, \
+             self.assertLogs('summarizer.threadwatch', 'WARNING') as logs:
+            for _ in range(threadwatch.DB_ALERT_EVERY + 1):
+                threadwatch.tick(state)
+        restart.assert_not_called()
+        alerts = [line for line in logs.output if line.startswith('ERROR')]
+        self.assertEqual(len(alerts), 2)  # the first minute, then ten minutes later, not every minute
+        self.assertIn('db 17/20: scheduler.1 12 (active 12)', alerts[0])
+        self.assertIn('nearly all taken', alerts[0])
+        with mock.patch('summarizer.threadwatch.db_sessions', return_value=(20, 'unread: all taken')), \
+             mock.patch('summarizer.threadwatch.memory_mb', return_value=380), \
+             self.assertLogs('summarizer.threadwatch', 'ERROR') as logs:
+            threadwatch.tick({'checks': 0, 'stuck_for': 0})
+        self.assertIn('db 20/20: unread: all taken', logs.output[0])
+
     def test_a_process_older_than_twelve_hours_restarts_at_four_in_the_morning(self):
         import time
         from summarizer import threadwatch

@@ -391,6 +391,8 @@ if 'ON_HEROKU' in os.environ:
     #back, and the site served 500s until a restart (see threadwatch.py). A lost connection now only costs
     #one of the 20 essential-1 allows, until its thread ends.
     DATABASES = {'default': dj_database_url.config(conn_max_age=0, ssl_require=True)}
+    #each connection says which dyno holds it (web.1, run.1234, scheduler.5678): threadwatch counts them
+    DATABASES['default'].setdefault('OPTIONS', {})['application_name'] = os.environ.get('DYNO', 'heroku')[:63]
 
     #Heroku's router tells us whether the visitor used https
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')

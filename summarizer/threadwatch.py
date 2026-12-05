@@ -24,6 +24,13 @@ a few heavy requests add 80 MB it keeps (its Python objects grew only 10%, its
 sockets not at all), so the limit is 520, and a process older than
 NIGHTLY_AFTER_HOURS restarts at NIGHTLY_HOUR (Paris), when few people use the
 site, which clears the swap the dyno gathers before it slows the day.
+
+Postgres (essential-1) allows 20 connections for all dynos together, and on
+3 December they ran out for 45 minutes (280 "too many connections" in Sentry)
+with no trace of who held them. Every connection now carries its dyno's name
+(application_name, see settings), each check counts them in pg_stat_activity
+by dyno and state, the log line gives the count, and past DB_ALERT
+connections, or when none is left to count with, Sentry gets the breakdown.
 """
 import collections
 import datetime
@@ -50,6 +57,9 @@ MEMORY_LIMIT_MB = 520  # this process's memory plus swap, which Heroku counts hi
 NIGHTLY_AFTER_HOURS = 12
 NIGHTLY_HOUR = 4  # Paris time
 STARTED = time.monotonic()
+DB_LIMIT = 20  # essential-1, all dynos together
+DB_ALERT = 16
+DB_ALERT_EVERY = 10  # checks: at most one Sentry alert every 10 minutes
 
 
 def where(frame):
@@ -70,13 +80,44 @@ def pool_stats():
     return size - stats.get('pool_available', 0), size, pool.max_size, stats.get('requests_waiting', 0)
 
 
-def report(level=logging.WARNING, note=''):
+def db_sessions():
+    """(connections, text) of the database's connections by dyno and state, the oldest idle age with each, e.g.
+    (7, 'web.1 5 (active 2, idle 3, idle for 1800 s); run.4321 2 (active 2)'); (None, why) when they cannot be
+    read, DB_LIMIT when it is for want of a connection; (None, '') off Postgres (tests)."""
+    from django.db import OperationalError, connection
+    if connection.vendor != 'postgresql':
+        return None, ''
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT coalesce(nullif(application_name, ''), '?'), coalesce(state, '?'), count(*), "
+                           "max(extract(epoch FROM now() - state_change)) FROM pg_stat_activity "
+                           "WHERE datname = current_database() AND pid <> pg_backend_pid() GROUP BY 1, 2")
+            rows = cursor.fetchall()
+    except OperationalError as error:
+        full = 'too many connections' in str(error)
+        return (DB_LIMIT if full else None), 'unread: %s' % ('all taken' if full else str(error).splitlines()[0][:120])
+    finally:
+        connection.close()  # this thread's own, opened once a minute
+    by_dyno = collections.defaultdict(list)
+    for name, state, count, age in rows:
+        by_dyno[name].append((state, count, age))
+    total = sum(count for _n, _s, count, _a in rows) + 1  # + the one counting
+    parts = []
+    for name, states in sorted(by_dyno.items(), key=lambda item: -sum(c for _s, c, _a in item[1])):
+        idle = max((age or 0 for state, _c, age in states if state == 'idle'), default=0)
+        parts.append('%s %d (%s%s)' % (name, sum(c for _s, c, _a in states),
+                                         ', '.join('%s %d' % (state, c) for state, c, _a in sorted(states)),
+                                         ', idle for %d s' % idle if idle else ''))
+    return total, '; '.join(parts)
+
+
+def report(level=logging.WARNING, note='', db=''):
     frames = sys._current_frames()
     counts = collections.Counter(where(frames[t.ident]) for t in threading.enumerate() if t.ident in frames)
     pool = pool_stats()
-    logger.log(level, 'threadwatch: %d threads; %s MB (%s swapped; %s); pool %s%s; %s', threading.active_count(),
+    logger.log(level, 'threadwatch: %d threads; %s MB (%s swapped; %s); pool %s; db %s%s; %s', threading.active_count(),
                memory_mb(), memory_mb(('VmSwap',)), memory_parts(),
-               '%d/%d in use (max %d), %d waiting' % pool if pool else 'none', note,
+               '%d/%d in use (max %d), %d waiting' % pool if pool else 'none', db or '-', note,
                '; '.join('%d x %s' % (n, place) for place, n in counts.most_common(8)))
 
 
@@ -142,16 +183,21 @@ def tick(state):
     """One check; state is {'checks', 'stuck_for'}, kept between checks."""
     state['checks'] += 1
     state['stuck_for'] = state['stuck_for'] + 1 if stuck() else 0
+    used, db = db_sessions()
+    db = '%s/%d: %s' % (used, DB_LIMIT, db) if used else db
     if state['stuck_for'] * CHECK >= STUCK_MINUTES * 60:
-        report(logging.ERROR, ', stuck for %d minutes: restarting' % STUCK_MINUTES)  # Sentry
+        report(logging.ERROR, ', stuck for %d minutes: restarting' % STUCK_MINUTES, db)  # Sentry
         restart()
     elif nightly_due():
-        report(logging.WARNING, ', up %d hours: nightly restart' % ((time.monotonic() - STARTED) // 3600))
+        report(logging.WARNING, ', up %d hours: nightly restart' % ((time.monotonic() - STARTED) // 3600), db)
         restart()
     elif threading.active_count() >= ALERT:
-        report(logging.ERROR, ', the web process is piling threads up')  # Sentry
+        report(logging.ERROR, ', the web process is piling threads up', db)  # Sentry
+    elif used and used >= DB_ALERT and state.get('db_alert', -DB_ALERT_EVERY) <= state['checks'] - DB_ALERT_EVERY:
+        state['db_alert'] = state['checks']
+        report(logging.ERROR, ', database connections nearly all taken', db)  # Sentry, with who holds them
     elif state['checks'] % REPORT_EVERY == 0:
-        report()
+        report(db=db)
 
 
 def loop():
