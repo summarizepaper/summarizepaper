@@ -3422,3 +3422,25 @@ class PageTests(ToolsTestCase):
         self.assertEqual(Client().get('/en/missed/abc/').status_code, 302)
         self.assertContains(Client().get('/en/premium/'), 'What did I miss?')
         self.assertEqual(Client().get('/en/letters/nope/').status_code, 404)
+
+
+class ArxivMetadataTests(TestCase):
+    def test_homonyms_and_reordered_authors_do_not_break_the_save(self):
+        from summarizer import utils
+        from summarizer.models import PaperAuthor
+
+        def fields(authors):
+            now = timezone.now()
+            return {'authors': authors, 'affiliation': [''] * len(authors), 'abstract': 'An abstract.\nOn two lines.',
+                    'link_homepage': 'https://arxiv.org/abs/2611.36215v1', 'title': 'A collaboration paper',
+                    'link_doi': '', 'category': 'hep-ex', 'updated': now, 'published_arxiv': now,
+                    'journal_ref': '', 'comments': '', 'license': ''}
+
+        # two different people both called Y. Xie, with no affiliation: one Author, one link, at the first place
+        paper, _created = utils.updatearvixdatapaper('2611.36215v1', fields(['BESIII Collaboration', 'Y. Xie', 'A. B', 'Y. Xie']))
+        links = list(PaperAuthor.objects.filter(paper=paper).values_list('author__name', 'author_order'))
+        self.assertEqual(links, [('BESIII Collaboration', 0), ('Y. Xie', 1), ('A. B', 2)])
+        # a new version puts A. B first: the links move instead of colliding
+        utils.updatearvixdatapaper('2611.36215v1', fields(['A. B', 'BESIII Collaboration', 'Y. Xie']))
+        links = list(PaperAuthor.objects.filter(paper=paper).values_list('author__name', 'author_order'))
+        self.assertEqual(links, [('A. B', 0), ('BESIII Collaboration', 1), ('Y. Xie', 2)])

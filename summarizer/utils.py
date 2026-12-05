@@ -184,8 +184,15 @@ def updatearvixdatapaper(arxiv_id,arxiv_dict):
             defaults={'link_homepage':arxiv_dict['link_homepage'], 'title':arxiv_dict['title'], 'link_doi':arxiv_dict['link_doi'], 'abstract':arxiv_dict['abstract'], 'category':arxiv_dict['category'], 'updated':arxiv_dict['updated'], 'published_arxiv':arxiv_dict['published_arxiv'], 'journal_ref':arxiv_dict['journal_ref'], 'comments':arxiv_dict['comments'],'license':arxiv_dict['license']}
         )
 
+        # one link per (author, paper), at the author's first place: two people with the same name and affiliation
+        # are one Author (770 names with three such pairs in BESIII's 2611.36215, whose summaries all failed on
+        # the duplicate key), and an author moved by a new version keeps a link at the old place
+        seen = set()
         for i, author in enumerate(authors):
-            paper_author, created = PaperAuthor.objects.get_or_create(author=author, paper=paper, author_order=i)
+            if author.pk in seen:
+                continue
+            seen.add(author.pk)
+            PaperAuthor.objects.update_or_create(author=author, paper=paper, defaults={'author_order': i})
 
         #authors_ids = [autho.id for autho in authors]
         #.set(authors_ids)
