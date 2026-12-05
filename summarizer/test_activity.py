@@ -13,7 +13,7 @@ from summarizer.models import AIassistant, Generated, PageView, PaperHistory, Se
 
 class ActivityTests(TestCase):
     def setUp(self):
-        cache.clear()  # the counts of past days are cached (activity._cached_series)
+        cache.clear()  # the counts of past days are cached (activity._cached_day)
         self.staff = User.objects.create_user('staff', email='staff@example.com', password='x', is_staff=True, is_superuser=True)
         self.reader = User.objects.create_user('reader', email='reader@example.com', password='x')
         PaperHistory.objects.create(arxiv_id='2410.12345', user=self.reader, lang='fr')
@@ -35,6 +35,23 @@ class ActivityTests(TestCase):
         self.assertEqual(activity.watch()['failed'][0]['detail'], 'timeout')
         self.assertEqual(activity._paper('astro-ph--9604131v1'), '/en/paper/astro-ph--9604131v1/')
         self.assertEqual(activity._paper('abc123'), '')
+
+    def test_past_days_are_counted_once_and_match_an_uncached_count(self):
+        PaperHistory.objects.filter(arxiv_id='2410.12345').update(created=timezone.now() - datetime.timedelta(days=3))
+        start, end = activity.day_bounds(activity.today() - datetime.timedelta(days=13))[0], timezone.now()
+        series = activity._series(start, end)
+        self.assertEqual(series, activity._merge(None, activity._count_series(start, end)))
+        self.assertEqual(sum(series['summary'].values()), 1)
+        # the 13 past days now come from the cache: only today is counted again
+        calls = []
+        original = activity._count_series
+        activity._count_series = lambda *args, **kwargs: calls.append(args) or original(*args, **kwargs)
+        try:
+            self.assertEqual(activity._series(start, end), series)
+        finally:
+            activity._count_series = original
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], activity.day_bounds(activity.today())[0])
 
     def test_members_only_hides_anonymous_actions(self):
         kinds = {e['kind'] for e in activity.feed(activity.today(), members_only=True)}

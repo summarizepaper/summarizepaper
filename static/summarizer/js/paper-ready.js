@@ -87,7 +87,7 @@
       suggestion.addEventListener('click', function () {ask(suggestion.dataset.question, 'suggestion');});
     });
     // The same chat from under the essentials: the question goes to the assistant, and the page follows it there.
-    var assistant = root.querySelector('#assistant'), quick = root.querySelector('.quick-ask'), quickButton = null;
+    var assistant = root.querySelector('#assistant'), quick = root.querySelector('.quick-ask'), quickButton = null, refreshTopQuota = null;
     function askFromTop(question, source) {
       if (!String(question || '').trim()) return;
       ask(question, source);
@@ -97,6 +97,8 @@
     if (quick) {
       var quickForm = quick.querySelector('.quick-ask-form'), quickInput = quickForm.querySelector('input');
       quickButton = quickForm.querySelector('button');
+      // the questions left today, shown here too: they are counted the same, from either box
+      refreshTopQuota = tools ? tools.quota(quick.querySelector('.quick-ask-quota'), labels.quotaUrl) : null;
       quickForm.addEventListener('submit', function (event) {
         event.preventDefault();
         if (busy) return;
@@ -131,7 +133,7 @@
       busy = false; button.disabled = false; spinner.style.display = 'none';
       if (quickButton) quickButton.disabled = false;
       if (stop) stop.hidden = true;
-      if (response) {actions(response); refreshQuota();}
+      if (response) {actions(response); refreshQuota(); if (refreshTopQuota) refreshTopQuota();}
       if (share) share.disabled = !messages.querySelector('.chatbot-response');
     }
     function stopped() {

@@ -1203,8 +1203,9 @@ def arxividpage(request, arxiv_id, error_message=None, cat=None, _fragment=False
                 'cc_format':cc_format,
                 'toolong':toolong,
                 'public':public,
-                # Fetching a gallery reads the paper's HTML on arXiv or its publisher: for readers, not crawlers.
-                'show_figures':public and not access.crawler(request),
+                # Figures need an open license (a readable text is not enough: arXiv's own license is readable), and
+                # fetching a gallery reads the paper's HTML on arXiv or its publisher: for readers, not crawlers.
+                'show_figures':sources.is_open_license(paper.license) and not access.crawler(request),
                 'ask_topics':ask_topics(keywords),
                 'total_votes':total_votes,
                 'chathistory':chathistory,

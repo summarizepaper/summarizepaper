@@ -13,6 +13,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 import requests
 from bs4 import BeautifulSoup
 from django.core.cache import cache
+from django.db import connection
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
@@ -21,6 +22,7 @@ from .models import ArxivPaper, ExternalPaper
 
 MAX_HTML = 6_000_000
 MAX_FIGURES = 40
+EMPTY_CACHE = 6 * 3600
 IMAGE_HOSTS = {'arxiv.org', 'www.arxiv.org', 'pmc.ncbi.nlm.nih.gov', 'cdn.ncbi.nlm.nih.gov', 'media.springernature.com'}
 
 
@@ -237,9 +239,14 @@ def paper_gallery(paper):
         cache_key = 'chat-figures:v3:' + hashlib.sha256(url.encode()).hexdigest()
         figures = cache.get(cache_key)
         if figures is None:
+            # The download takes up to 30 s, and Postgres allows 20 connections: none is held meanwhile (Django
+            # opens one again at the next query), unless inside a transaction of the caller.
+            if not connection.in_atomic_block:
+                connection.close()
             try:
                 figures = extract(fetch_html(url, kind), url, kind)
-                cache.set(cache_key, figures, 86400 if figures else 600)
+                # Every reader's visit asks for the figures: a paper without them is not asked again before hours.
+                cache.set(cache_key, figures, 86400 if figures else EMPTY_CACHE)
             except (requests.RequestException, ValueError):
                 unavailable = True
                 continue

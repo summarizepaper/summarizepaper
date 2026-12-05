@@ -109,6 +109,8 @@
       <input type="text" maxlength="6000" placeholder="{% trans 'Your question…' %}" aria-label="{% trans 'Your question' %}">
       <button type="submit" class="btn">{% trans 'Ask' %}</button>
     </form>
+    <p class="quick-ask-quota" data-left="{{ quota_left|default_if_none:'' }}" hidden
+      data-one="{% trans '1 question left today' %}" data-many="{% trans '{n} questions left today' %}"></p>
     <div class="quick-ask-suggestions" aria-label="{% trans 'Suggested questions' %}">
       <button type="button" data-question="{% trans 'What is the main result, with its numbers?' %}">{% trans 'Main result' %}</button>
       <button type="button" data-question="{% trans 'How was the study done: data, method and assumptions?' %}">{% trans 'Method' %}</button>

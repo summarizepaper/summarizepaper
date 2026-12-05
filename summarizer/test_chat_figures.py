@@ -49,6 +49,27 @@ class ChatFiguresTests(TestCase):
         self.assertTrue(figure['source_url'].endswith('#S2.F3'))
         self.assertFalse(get.call_args.kwargs['allow_redirects'])
 
+    def test_no_database_connection_is_held_during_the_download(self):
+        order = []
+        connection = mock.Mock(in_atomic_block=False, close=lambda: order.append('close'))
+        get = lambda *args, **kwargs: order.append('get') or self.response()
+        with mock.patch.object(figures, 'connection', connection), mock.patch.object(figures.requests, 'get', get):
+            figures.paper_gallery(self.paper)
+        self.assertEqual(order, ['close', 'get'])
+        cache.clear(); order.clear()
+        connection.in_atomic_block = True  # a caller's transaction is left alone
+        with mock.patch.object(figures, 'connection', connection), mock.patch.object(figures.requests, 'get', get):
+            figures.paper_gallery(self.paper)
+        self.assertEqual(order, ['get'])
+
+    def test_a_paper_without_figures_is_not_asked_again_for_hours(self):
+        with mock.patch.object(figures.requests, 'get', return_value=self.response(html='<p>No figure</p>')) as get, \
+                mock.patch.object(figures.cache, 'set', wraps=cache.set) as stored:
+            self.assertEqual(self.fetch().json()['status'], 'empty')
+            self.fetch()
+        self.assertEqual(get.call_count, 1)
+        self.assertEqual(stored.call_args.args[2], figures.EMPTY_CACHE)
+
     def test_cache_is_per_paper_and_license_is_rechecked(self):
         with mock.patch.object(figures.requests, 'get', return_value=self.response()) as get:
             self.fetch()

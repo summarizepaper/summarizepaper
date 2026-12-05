@@ -110,25 +110,41 @@ def _daily(query, field='created', distinct=None):
 
 
 def _series(start, end, staff=False):
-    """{key: {Paris date: number}} of the actions of each kind between start and end. The days before today do not
-    change: they are cached (SERIES_CACHE), only today is counted again, since the 14 days took 4 seconds and the
-    page timed out when robots loaded the site."""
+    """{key: {Paris date: number}} of the actions of each kind between start and end. A day before today does not
+    change: each is counted once and cached (_cached_day), and only today is counted on each load, since the 14 days
+    took 4 seconds and the page timed out when robots loaded the site. Day by day, a new day costs one day's count,
+    and the people of a day (_people) are a short list."""
     today_start = day_bounds(today())[0]
-    if end <= today_start or start >= today_start:
-        return _cached_series(start, end, staff) if end <= today_start else _count_series(start, end, staff)
-    past, now = _cached_series(start, today_start, staff), _count_series(today_start, end, staff)
-    return {key: {**past[key], **now[key]} for key in past}
+    found = None
+    day = start
+    while day < min(end, today_start):
+        following = day_bounds(day.astimezone(PARIS).date())[1]
+        found = _merge(found, _cached_day(day, following, staff))
+        day = following
+    if end > today_start:
+        found = _merge(found, _count_series(max(start, today_start), end, staff))
+    return found if found is not None else _count_series(start, end, staff)
 
 
-SERIES_CACHE = 6 * 3600
+def _merge(found, more):
+    if found is None:
+        return {key: dict(days) for key, days in more.items()}
+    for key, days in more.items():
+        found.setdefault(key, {}).update(days)
+    return found
 
 
-def _cached_series(start, end, staff):
-    key = 'activity-series:%s:%s:%d' % (start.isoformat(), end.isoformat(), staff)
+DAY_CACHE = 16 * 86400  # longer than the 14 days the page shows
+
+
+def _cached_day(start, end, staff):
+    key = 'activity-day:v1:%s:%d' % (start.date().isoformat(), staff)
     found = cache.get(key)
     if found is None:
         found = _count_series(start, end, staff)
-        cache.set(key, found, SERIES_CACHE)
+        # pages seen just before midnight may still be marked human: a day that just ended is counted again soon
+        recent = timezone.now() - end < datetime.timedelta(hours=2)
+        cache.set(key, found, 600 if recent else DAY_CACHE)
     return found
 
 
