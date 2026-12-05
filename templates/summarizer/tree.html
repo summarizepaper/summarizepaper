@@ -8,6 +8,8 @@
 {% block extra_head_tags %}
   <meta name="description" content="{% trans 'Our website, SummarizePaper, leverages the power of artificial intelligence to help you explore and navigate the vast landscape of research papers. With our interactive visual tool, you can easily discover connections between related papers, visualize how they are connected, and explore the relationships between topics. Whether you are a researcher, student, or simply curious about the latest advancements in a field, SummarizePaper can help you make sense of the complex web of information in the world of academia.' %}" />
   <link rel="canonical" href="https://www.summarizepaper.com/{{LANGUAGE_CODE}}/tree/{{ arxiv_id }}/" />
+  {# the map repeats the paper page's neighbours: Google crawled these pages and declined them, keep its crawls for /paper/ #}
+  <meta name="robots" content="noindex, follow" />
   {% if map_data %}<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.3/d3.min.js"></script>{% endif %}
   <link rel="stylesheet" href="{% static_v 'summarizer/css/neighbours.css' %}">
   {% include 'summarizer/mathjax.html' %}

@@ -160,6 +160,18 @@ class ExamplePageTests(ToolsTestCase):
         self.assertEqual(self.client.get('/en/examples/nothing-here/').status_code, 404)
         self.assertIn('/en/examples/%s/' % address, self.client.get('/sitemap-examples.xml').content.decode())
 
+    def test_the_other_languages_address_redirects_to_this_languages_example(self):
+        french = Generated.objects.create(kind='missed', key='ex2', lang='fr', user=self.staff, status='done', showcase=True,
+                                          showcase_field='astro', content=json.dumps(dict(missed_result(), title='Nuages chauds')))
+        fr_address, en_address = example_pages.slug(french), example_pages.slug(self.row)
+        self.assertRedirects(self.client.get('/en/examples/%s/' % fr_address), '/en/examples/%s/' % en_address,
+                             status_code=301)
+        self.assertRedirects(self.client.get('/fr/examples/%s/' % en_address), '/fr/examples/%s/' % fr_address,
+                             status_code=301)
+        french.delete()
+        self.assertRedirects(self.client.get('/fr/examples/%s/' % en_address), '/fr/examples/', status_code=301,
+                             fetch_redirect_response=False)
+
     def test_a_members_search_never_gets_a_page(self):
         ann = self.user()
         Generated.objects.create(kind='missed', key='private', lang='en', user=ann, status='done', showcase=True,

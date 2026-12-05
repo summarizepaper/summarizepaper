@@ -9,7 +9,7 @@ teasers.examples_of), so a page never shows anybody's own search.
 import re
 
 from django.http import Http404
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils.text import slugify
 from django.utils.translation import get_language, gettext as _, gettext_lazy as _lazy
 
@@ -127,12 +127,28 @@ def index(request):
     return render(request, 'summarizer/examples.html', {'groups': groups})
 
 
+def other_language(lang, address):
+    """An address of the other language asked in this one: the language menu only swaps /fr/ and /en/, and the
+    examples have one address per language, so Google followed it to 404s. Sends it to the example of the same
+    tool and field in this language, or to the list of examples; a 404 when no language knows the address."""
+    other_lang = 'fr' if lang == 'en' else 'en'
+    row = next((row for row, about, a in listed(other_lang) if a == address), None)
+    if row is None:
+        raise Http404
+    sibling = (teasers.examples_of(kind=row.kind, lang=lang, showcase_field=row.showcase_field).order_by('-updated').first()
+               if row.showcase_field else None)
+    target = slug(sibling) if sibling is not None else ''
+    if target and any(a == target for r, about, a in listed(lang)):
+        return redirect('/%s/examples/%s/' % (lang, target), permanent=True)
+    return redirect('/%s/examples/' % lang, permanent=True)
+
+
 def detail(request, address):
     lang = get_language()
     rows = listed(lang)
     found = next(((row, about) for row, about, a in rows if a == address), None)
     if found is None:
-        raise Http404
+        return other_language(lang, address)
     row, about = found
     t = teasers.teaser(row, shown=SHOWN, highlights_shown=4)
     if t is None:

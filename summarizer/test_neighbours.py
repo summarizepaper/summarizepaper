@@ -187,6 +187,7 @@ class PageTests(NeighbourhoodTestCase):
         self.assertEqual(data['main']['date'], '2021-01-04')
         self.assertEqual(len(data['nodes']), len(neighbours.stored(self.main.arxiv_id)['items']))
         self.assertNotContains(page, 'See them on a map')
+        self.assertContains(page, '<meta name="robots" content="noindex, follow" />')
 
     def test_selection_goes_to_a_new_collection_with_the_paper(self):
         neighbours.store(self.main.arxiv_id)
