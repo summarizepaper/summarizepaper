@@ -2582,6 +2582,19 @@ class ThreadwatchTests(ToolsTestCase):
         restart.assert_not_called()
         self.assertEqual(state['stuck_for'], 0)
 
+    def test_a_process_older_than_twelve_hours_restarts_at_four_in_the_morning(self):
+        import time
+        from summarizer import threadwatch
+        old = time.monotonic() - 13 * 3600
+        for started, hour, restarts in ((old, 4, True), (old, 10, False), (time.monotonic() - 3600, 4, False)):
+            with mock.patch.object(threadwatch, 'STARTED', started), \
+                 mock.patch('summarizer.threadwatch.paris_hour', return_value=hour), \
+                 mock.patch('summarizer.threadwatch.pool_stats', return_value=(3, 6, 12, 0)), \
+                 mock.patch('summarizer.threadwatch.memory_mb', return_value=380), \
+                 mock.patch('summarizer.threadwatch.restart') as restart:
+                threadwatch.tick({'checks': 1, 'stuck_for': 0})
+            self.assertEqual(restart.called, restarts, (hour, started))
+
 
 class LoadShedTests(TestCase):
     def test_requests_past_the_limit_get_a_503_at_once(self):

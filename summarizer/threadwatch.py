@@ -18,9 +18,15 @@ The limit is lower than the quota because the process sees less than Heroku
 does: Heroku's memory_total counts the dyno's whole cgroup (swap cache, kernel
 memory), which a dyno cannot read (only memory.limit_in_bytes is exposed). On
 4 December the process counted 504 MB while Heroku logged 730 MB and R14 for
-hours: a limit of 600 never fired.
+hours: a limit of 600 never fired. At 450 it fired four times in 14 hours on
+5 December, once 36 minutes after a start: the process starts near 370 MB and
+a few heavy requests add 80 MB it keeps (its Python objects grew only 10%, its
+sockets not at all), so the limit is 520, and a process older than
+NIGHTLY_AFTER_HOURS restarts at NIGHTLY_HOUR (Paris), when few people use the
+site, which clears the swap the dyno gathers before it slows the day.
 """
 import collections
+import datetime
 import gc
 import logging
 import os
@@ -29,6 +35,7 @@ import sys
 import threading
 import time
 import traceback
+from zoneinfo import ZoneInfo
 
 from django.db import connections
 
@@ -39,7 +46,10 @@ REPORT_EVERY = 5  # checks: a log line every 5 minutes
 ALERT = 150  # threads; about 20 normally
 STUCK_THREADS = 200
 STUCK_MINUTES = 3  # a stuck process serves only errors: restart it soon
-MEMORY_LIMIT_MB = 450  # this process's memory plus swap, ~680 MB for Heroku (see above); quota 512, killed at 1024
+MEMORY_LIMIT_MB = 520  # this process's memory plus swap, which Heroku counts higher (see above); quota 512, killed at 1024
+NIGHTLY_AFTER_HOURS = 12
+NIGHTLY_HOUR = 4  # Paris time
+STARTED = time.monotonic()
 
 
 def where(frame):
@@ -119,12 +129,24 @@ def restart():
     os._exit(1)  # SIGTERM did not end it
 
 
+def paris_hour():
+    return datetime.datetime.now(ZoneInfo('Europe/Paris')).hour
+
+
+def nightly_due():
+    """True when the process is older than NIGHTLY_AFTER_HOURS and it is NIGHTLY_HOUR in Paris."""
+    return time.monotonic() - STARTED >= NIGHTLY_AFTER_HOURS * 3600 and paris_hour() == NIGHTLY_HOUR
+
+
 def tick(state):
     """One check; state is {'checks', 'stuck_for'}, kept between checks."""
     state['checks'] += 1
     state['stuck_for'] = state['stuck_for'] + 1 if stuck() else 0
     if state['stuck_for'] * CHECK >= STUCK_MINUTES * 60:
         report(logging.ERROR, ', stuck for %d minutes: restarting' % STUCK_MINUTES)  # Sentry
+        restart()
+    elif nightly_due():
+        report(logging.WARNING, ', up %d hours: nightly restart' % ((time.monotonic() - STARTED) // 3600))
         restart()
     elif threading.active_count() >= ALERT:
         report(logging.ERROR, ', the web process is piling threads up')  # Sentry
